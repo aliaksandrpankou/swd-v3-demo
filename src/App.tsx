@@ -21,7 +21,7 @@ export default function App() {
     <TooltipProvider delay={300}>
       <Gate>
         <Preload />
-        <div className="flex h-dvh flex-col">
+        <div className="flex h-dvh flex-col print:block print:h-auto">
           <Bar admin={admin} />
           {admin ? <AdminApp h={h} /> : (
             <PortalShell>{!m ? <PortalHome /> : m[2] ? <ExamView k={m[1]} /> : <ToolIntro k={m[1]} />}</PortalShell>

@@ -151,6 +151,8 @@ export interface B36View {
   readonly rows: ToolDefinition["report"]["resultsTable"]["rows"]
   /** The raw-score fields with their labels, in the form's order. */
   readonly tests: readonly { readonly id: string; readonly label: string }[]
+  /** The STEN level bands of the definition (1–2 niski … 9–10 wysoki), for the charts' level labels. */
+  readonly bands: readonly { readonly from: number; readonly to: number; readonly label: string }[]
   readonly report: TextReport
 }
 export type B36Outcome = B36View | { readonly ok: false; readonly error: string }
@@ -164,10 +166,12 @@ function toView(definition: ToolDefinition, result: CalculationResult, report: T
     intervals[k] = iv
   }
   const tests = definition.form.steps.find((s) => s.id === "tests")?.fields ?? []
+  const level = definition.calculation.steps.find((s) => s.kind === "stenLevel")
+  const bands = (level && level.kind === "stenLevel" ? level.bands : undefined) ?? []
   return {
     ok: true, group: { id: group.id, from: group.from, to: group.to },
     values: result.values, levels: result.levels, intervals, inactive: new Set(result.inactive),
-    rows: definition.report.resultsTable.rows, tests: tests.map((f) => ({ id: f.id, label: f.label })), report,
+    rows: definition.report.resultsTable.rows, tests: tests.map((f) => ({ id: f.id, label: f.label })), bands, report,
   }
 }
 

@@ -121,3 +121,22 @@
     @apply font-sans antialiased;
   }
 }
+
+/* Report printout (Eksportuj do PDF → the browser's "Zapisz jako PDF"): A4, no prototype chrome. */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm 12mm 14mm;
+  }
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  html,
+  body {
+    background: var(--background);
+  }
+  [data-sonner-toaster] {
+    display: none !important;
+  }
+}

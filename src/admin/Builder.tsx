@@ -32,7 +32,7 @@ import { caseResult } from "@/lib/b36"
 import { runToolCases } from "@/lib/tool-data"
 import { peekToolData } from "@/lib/use-tool-data"
 import { B36, EXAMS, FRAMES, TABLES, TOOLS, activeVersion, bump, draftVersion, fmt, logEv, mkVersion, numError, nowHM, parseNum, plDate, slugify, todayISO, useStore, type Tool, type Version } from "@/lib/model"
-import { StenChart } from "@/portal/Result"
+import { ScalesChart } from "@/portal/Result"
 import { MetricField, Hint, Err } from "@/portal/fields"
 import { th, testTool, dl } from "./Admin"
 import { cn } from "cn"
@@ -566,7 +566,7 @@ function VizView({ def }: { def: any }) {
   let chart: ReactNode = null
   const data = isB ? peekToolData("b3-6") : null, c07 = data?.cases.find((c) => c.id === "b36-07")
   if (data && c07) { const r: any = caseResult(data, c07, todayISO())
-    if (r.ok) chart = <div className="mt-4"><div className="overflow-x-auto ring-1 ring-border"><StenChart title="Profil skal" colW={64} groups={AREAS.map((ar) => ({ label: ar.label, n: ar.scales.length, color: ar.color }))} items={AREAS.flatMap((ar) => ar.scales.map((k) => { const row = B36.resultsTable.find((x: any) => x.indicator === k); return r.inactive.has(k) ? { label: row.label, inactive: true, group: ar.key, color: ar.color } : { label: row.label, v: r.values[k], ci: r.intervals["pu_" + k], group: ar.key, color: ar.color } }))} /></div><p className="mt-1.5 text-[11px] text-muted-foreground">Podgląd na danych przykładu b36-07. Kolory obszarów = <code>--chart-1..4</code> z motywu.</p></div> }
+    if (r.ok) chart = <div className="mt-4"><div className="overflow-x-auto ring-1 ring-border"><ScalesChart r={r} /></div><p className="mt-1.5 text-[11px] text-muted-foreground">Podgląd na danych przykładu b36-07. Kolory obszarów = <code>--chart-1..4</code> z motywu.</p></div> }
   return (
     <Section eyebrow="Ekran wyniku · PDF · e-mail" title="Wynik i raport" desc="Gotowe szablony (bez edytora wykresów). Ten sam raport na ekranie, w PDF i w e-mailu.">
       <div className="grid gap-6 sm:grid-cols-2">

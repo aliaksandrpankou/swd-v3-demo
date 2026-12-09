@@ -28,9 +28,9 @@ import { cn } from "cn"
 const BANNER = "./b36-banner.png"
 export function PortalShell({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-0 flex-1 overflow-auto bg-page" id="portal-scroll">
+    <div className="min-h-0 flex-1 overflow-auto bg-page print:overflow-visible print:bg-background" id="portal-scroll">
       <div id="scroll-top" />
-      <header className="border-b bg-background">
+      <header className="border-b bg-background print:hidden">
         <div className="mx-auto flex max-w-5xl items-center gap-4 px-5 py-3.5">
           <a href="#/" className="flex items-center gap-2 text-foreground no-underline">
             <span className="text-[22px] leading-none font-extrabold tracking-tight">// ptpip</span>
@@ -40,19 +40,19 @@ export function PortalShell({ children }: { children: ReactNode }) {
           <span className="text-xs text-muted-foreground">System Wsparcia Diagnosty</span>
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-5 pt-7 pb-20 text-sm">{children}</main>
+      <main className="mx-auto max-w-5xl px-5 pt-7 pb-20 text-sm print:max-w-none print:p-0">{children}</main>
     </div>
   )
 }
 
 function Banner({ t }: { t: Tool }) {
   return t.key === "b36"
-    ? <img src={BANNER} alt={t.full} className="mb-4 block h-auto w-full bg-background ring-1 ring-foreground/5" />
-    : <div role="img" aria-label={t.full} className="mb-4 border border-dashed bg-background p-6 text-center"><b>{t.full}</b><div className="text-xs text-muted-foreground">baner narzędzia (plik od Pracowni)</div></div>
+    ? <img src={BANNER} alt={t.full} className="mb-4 block h-auto w-full bg-background ring-1 ring-foreground/5 print:mb-3 print:ring-0" />
+    : <div role="img" aria-label={t.full} className="mb-4 border border-dashed bg-background p-6 text-center print:mb-3 print:border-0 print:border-b-2 print:border-solid print:border-primary print:p-0 print:pb-2"><b className="print:text-[13pt]">{t.full}</b><div className="text-xs text-muted-foreground print:hidden">baner narzędzia (plik od Pracowni)</div></div>
 }
 function Disclaimer() {
   return (
-    <div className="mb-5 flex gap-3 border border-destructive/25 border-l-[3px] border-l-destructive bg-background px-4 py-3 text-[13px] leading-relaxed text-foreground/80">
+    <div className="mb-5 flex gap-3 break-inside-avoid border border-destructive/25 print:mb-4 print:text-[9pt] border-l-[3px] border-l-destructive bg-background px-4 py-3 text-[13px] leading-relaxed text-foreground/80">
       <ShieldWarningIcon className="mt-0.5 size-4 shrink-0 text-destructive" />
       <span>{DISC}</span>
     </div>
@@ -128,7 +128,7 @@ export function ToolIntro({ k }: { k: string }) {
 /* ---------------- examination ---------------- */
 function Stepper({ E }: { E: ExamState }) {
   return (
-    <nav aria-label="Etapy badania" className="my-5 grid auto-cols-fr grid-flow-col gap-1.5">
+    <nav aria-label="Etapy badania" className="my-5 grid print:hidden auto-cols-fr grid-flow-col gap-1.5">
       {E.steps.map((s, i) => {
         const st = i < E.step ? "done" : i === E.step ? "cur" : "todo"
         return (
@@ -153,9 +153,9 @@ export function ExamView({ k }: { k: string }) {
   else if (E.tool === "dkcp" && E.step === 1) inner = <DkcpStep E={E} />
   else inner = E.tool === "b36" ? <B36Result E={E as any} /> : <DkcpResult E={E as any} />
   return (
-    <div className={cn("mx-auto", last ? "max-w-5xl" : "max-w-3xl")}>
+    <div className={cn("mx-auto print:max-w-none", last ? "max-w-5xl" : "max-w-3xl")}>
       <Banner t={t} /><Disclaimer />
-      <div className="border-t-[3px] border-primary pt-3">
+      <div className="border-t-[3px] border-primary pt-3 print:hidden">
         <h1 className="text-2xl font-bold tracking-tight">{t.full}</h1>
         <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">Wersja badania: v{E.ver}{E.test && <Badge className="bg-chart-3/10 text-chart-3">badanie testowe</Badge>}</div>
       </div>

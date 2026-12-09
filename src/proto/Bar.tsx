@@ -16,7 +16,7 @@ export function Bar({ admin }: { admin: boolean }) {
     ? `${c.id} · ${sex(c)} · B ${String((c.input.answers as Record<string, unknown> | undefined)?.B ?? "")}`
     : `${c.id} · wiek ${String(c.expected.age ?? "")} · ${sex(c)}` }))
   return (
-    <div className="flex h-10 shrink-0 items-center gap-3 overflow-hidden bg-[oklch(0.2_0.03_262)] px-3.5 font-mono text-xs whitespace-nowrap text-white">
+    <div className="flex h-10 shrink-0 print:hidden items-center gap-3 overflow-hidden bg-[oklch(0.2_0.03_262)] px-3.5 font-mono text-xs whitespace-nowrap text-white">
       <b>Prototyp SWD v3</b>
       <span className="border border-dashed border-white/25 px-2 py-0.5 text-white/60 max-md:hidden">07.12.2026 · dane przykładowe</span>
       <ToggleGroup value={[admin ? "admin" : "portal"]} onValueChange={(v) => { const x = v[0]; if (x) go(x === "admin" ? "#/admin" : "#/") }} variant="outline" size="sm">
