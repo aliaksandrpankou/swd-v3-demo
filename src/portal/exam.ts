@@ -96,7 +96,7 @@ export function fillExample(id: string) {
     const obsIds = new Set(E.def.form.steps[0].fields.map((x: any) => x.id))
     if (E.step <= 1) E.obs = Object.fromEntries(Object.entries(f.values).filter(([k]) => obsIds.has(k)))
     E.raw = Object.fromEntries(Object.entries(f.values).filter(([k]) => !obsIds.has(k)))
-    if (f.notOffered.length && E.step <= 1) note = `Brak w opisie testu: ${f.notOffered.join(", ")} — wybierz ręcznie.`
+    if (f.notOffered.length && E.step <= 1) note = `Brak w opisie testu: ${f.notOffered.join(", ")}. Wybierz ręcznie albo kliknij „Pomiń”.`
   }
   E.example = id
   if (E.step === 0 && !E.code) { const free = CODES.find((x) => x.tool === E.tool && x.test && !x.used); if (free) E.code = free.code }

@@ -27,10 +27,12 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { confirm } from "@/components/confirm"
 import { Sel } from "@/components/sel"
-import { AREAS, MSG } from "@/lib/content"
+import { MSG } from "@/lib/content"
 import { caseResult } from "@/lib/b36"
-import { runToolCases } from "@/lib/tool-data"
-import { peekToolData } from "@/lib/use-tool-data"
+import { SLUG_OF, type ToolData } from "@/lib/tool-data"
+import { caseMeta, runCaseRows, type CasesRun } from "@/lib/case-runs"
+import type { ReferenceCase } from "@/domain/cases"
+import { peekToolData, useToolData } from "@/lib/use-tool-data"
 import { B36, EXAMS, FRAMES, TABLES, TOOLS, activeVersion, bump, draftVersion, fmt, logEv, mkVersion, numError, nowHM, parseNum, plDate, slugify, todayISO, useStore, type Tool, type Version } from "@/lib/model"
 import { ScalesChart } from "@/portal/Result"
 import { MetricField, Hint, Err } from "@/portal/fields"
@@ -69,24 +71,22 @@ function issues(): Issue[] {
   }
   return out
 }
-/** B3/6 reference cases of the published version, through the app's domain (src/lib/tool-data.ts); T05 reworks this view. */
-const casesOf = (): any[] => [...(peekToolData("b3-6")?.cases ?? [])]
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export function runCases(_def: any) {
-  const data = peekToolData("b3-6"); if (!data) return []
-  const outcomes = runToolCases(data)
-  return data.cases.map((c, i) => {
-    const o = outcomes[i], r = caseResult(data, c, todayISO())
-    const diffs = o.status === "match" ? [] : o.differences.map((d) => d.message ?? `${d.field}: ${String(d.received ?? "–")} ≠ ${String(d.expected ?? "–")}`)
-    return { c, r: r.ok ? r : null, ok: o.status === "match", diffs }
-  })
+/** The data a version runs on: its own copy (a draft) or the synced published version. */
+function dataOf(v: Version): ToolData | null { return v.data ?? peekToolData(SLUG_OF[T().key]) }
+const casesOf = (): readonly ReferenceCase[] => dataOf(editV())?.cases ?? []
+/** The reference cases of a version, through the app's domain/cases (src/lib/case-runs.ts). */
+const runOf = (v: Version): CasesRun | null => { const d = dataOf(v); return d ? runCaseRows(d, todayISO()) : null }
+function RunBadge({ run }: { run: CasesRun | null }) {
+  if (!run) return <span className="text-muted-foreground">dane testu się wczytują…</span>
+  return <b className={run.passed ? "text-success" : "text-destructive"}>{run.ok}/{run.total} zgodnych</b>
 }
 
 /* ---------------- version actions ---------------- */
 function viewVer(n: number | null) { const t = T(); BS.ver = n; BS.node = t.key === "b36" ? "st:1" : "st:0"; BS.focus = 0; BS.hist = []; bump() }
 function newDraft() {
   const t = T(), a = activeVersion(t)!; if (draftVersion(t)) return
-  t.versions.push(mkVersion(Math.max(...t.versions.map((v) => v.n)) + 1, "Szkic", a.def, plDate(todayISO())))
+  const data = dataOf(a)
+  t.versions.push({ ...mkVersion(Math.max(...t.versions.map((v) => v.n)) + 1, "Szkic", a.def, plDate(todayISO())), ...(data ? { data: structuredClone(data) } : {}) })
   BS.ver = null; BS.hist = []; bump(); toast.success(`Utworzono szkic v${draftVersion(t)!.n}`, { description: `Kopia v${a.n}. Diagności nadal pracują na v${a.n}.` })
 }
 function diffSummary(a: any, b: any) {
@@ -99,18 +99,18 @@ function KV({ rows }: { rows: [ReactNode, ReactNode][] }) {
 }
 function publish() {
   const t = T(), d = draftVersion(t)!, a = activeVersion(t), s = a ? diffSummary(a.def, d.def) : { add: [], del: [], ch: [] }
-  const run = t.key === "b36" ? runCases(d.def) : null, ok = run ? run.filter((x) => x.ok).length : 0
-  confirm({ wide: true, icon: <RocketLaunchIcon />, title: `Opublikować v${d.n}?`, ok: `Opublikuj v${d.n}`, body: <KV rows={[
+  const run = runOf(d), blocked = !run?.passed
+  confirm({ wide: true, icon: <RocketLaunchIcon />, title: `Opublikować v${d.n}?`, ok: `Opublikuj v${d.n}`, okDisabled: blocked, body: <>{blocked && run && <p className="mb-2 flex items-center gap-1.5 text-left text-destructive"><WarningCircleIcon weight="fill" />Nie wszystkie przypadki testowe są zgodne: publikacja jest zablokowana. Sprawdź „Przypadki testowe”.</p>}<KV rows={[
     [`Zmiany względem v${a?.n ?? "–"}`, <>{s.add.length} nowych pól{s.add.length ? <span className="font-mono"> ({s.add.join(", ")})</span> : ""} · {s.del.length} usuniętych · {s.ch.length} zmienionych</>],
-    ["Przypadki testowe", run ? <b className={ok === run.length ? "text-success" : "text-destructive"}>{ok}/{run.length} zgodnych</b> : "brak przypadków dla tego narzędzia"],
+    ["Przypadki testowe", <RunBadge run={run} />],
     ["Diagności", `Nowe badania od razu na v${d.n}. Badania rozpoczęte na v${a?.n ?? "–"} kończą się na v${a?.n ?? "–"}.`],
     ["Dane i eksport", `Wyniki historyczne pozostają przypięte do v${a?.n ?? "–"}. Nowe lub zmienione ID pola = nowa kolumna w eksporcie; stare kolumny i dane zostają.`],
     ["Powrót", `v${a?.n ?? "–"} będzie archiwalna i można ją przywrócić jednym kliknięciem.`],
-  ]} />, onOk: () => { if (a) a.status = "Archiwalna"; d.status = "Aktywna"; d.date = plDate(todayISO()); if (t.status === "Szkic") t.status = "Aktywne"; logEv(t, `Opublikowano v${d.n}${a ? ` (v${a.n} → archiwalna)` : ""}`); BS.ver = null; bump(); toast.success(`Opublikowano v${d.n}`, { description: "Diagności widzą nową wersję." }) } })
+  ]} /></>, onOk: () => { if (a) a.status = "Archiwalna"; d.status = "Aktywna"; d.date = plDate(todayISO()); if (t.status === "Szkic") t.status = "Aktywne"; logEv(t, `Opublikowano v${d.n}${a ? ` (v${a.n} → archiwalna)` : ""}`); BS.ver = null; bump(); toast.success(`Opublikowano v${d.n}`, { description: "Diagności widzą nową wersję." }) } })
 }
 function RestoreBody({ n, onWhy }: { n: number; onWhy: (s: string) => void }) {
   const t = T(), a = activeVersion(t)!, d = draftVersion(t), v = t.versions.find((x) => x.n === n)!
-  const run = t.key === "b36" ? runCases(v.def) : null, ok = run ? run.filter((x) => x.ok).length : 0
+  const run = runOf(v)
   return (
     <>
       <KV rows={[
@@ -118,7 +118,7 @@ function RestoreBody({ n, onWhy }: { n: number; onWhy: (s: string) => void }) {
         [`Wersja v${a.n}`, "Nie zostaje usunięta — staje się archiwalna. Można ją przejrzeć i przywrócić z powrotem."],
         ["Wyniki", `Badania wykonane na v${a.n} zostają przypięte do v${a.n} (bez przeliczania). Eksport pokazuje numer wersji przy każdym badaniu.`],
         ...(d ? [[`Szkic v${d.n}`, "Zostaje bez zmian — możesz w nim poprawić błąd i opublikować ponownie."] as [string, string]] : []),
-        [`Przypadki testowe v${n}`, run ? <b className={ok === run.length ? "text-success" : "text-destructive"}>{ok}/{run.length} zgodnych</b> : "brak przypadków"],
+        [`Przypadki testowe v${n}`, <RunBadge run={run} />],
       ]} />
       <Field className="mt-3 text-left"><FieldLabel htmlFor="rs-why">Powód (zapisywany w historii)</FieldLabel><Input id="rs-why" placeholder={`np. błąd w normach v${a.n}`} onChange={(e) => onWhy(e.target.value)} /></Field>
     </>
@@ -132,7 +132,7 @@ function restoreVer(n: number) {
 
 /* ---------------- builder shell ---------------- */
 export function Builder({ k }: { k: string }) {
-  useStore()
+  useStore(); useToolData(SLUG_OF[k])
   if (BS.key !== k) { BS.key = k; BS.node = k === "b36" ? "st:1" : "st:0"; BS.focus = 0; BS.casesRun = null; BS.cmpRun = null; BS.hist = []; BS.ver = null }
   const [, re] = useState(0); const rerender = () => re((x) => x + 1)
   useEffect(() => {
@@ -151,7 +151,7 @@ export function Builder({ k }: { k: string }) {
     <div className="flex min-h-0 flex-1 flex-col bg-background">
       <header className={cn("flex h-12 shrink-0 items-center gap-2 border-b px-2", arch && "bg-muted/50")}>
         <SidebarTrigger />
-        <Button variant="ghost" size="icon-sm" render={<a href="#/admin" />} aria-label="Narzędzia"><ArrowLeftIcon /></Button>
+        <Button variant="ghost" size="icon-sm" nativeButton={false} render={<a href="#/admin" />} aria-label="Narzędzia"><ArrowLeftIcon /></Button>
         <b className="truncate text-sm">{t.short}</b>
         <Sel label="Wersja" className={cn("h-7 w-40", v.status === "Szkic" && "border-dashed", arch && "text-muted-foreground")} value={String(v.n)} items={t.versions.slice().reverse().map((x) => [String(x.n), `v${x.n} · ${ST[x.status]}`])} onChange={(n) => viewVer(+n)} />
         {a && a !== v && <Tooltip><TooltipTrigger render={<Badge className="bg-success/10 text-success" />}><span className="size-1.5 animate-pulse rounded-full bg-success" />Na żywo: v{a.n}</TooltipTrigger><TooltipContent>Tę wersję widzą teraz diagności</TooltipContent></Tooltip>}
@@ -229,7 +229,7 @@ function Tree({ list }: { list: Issue[] }) {
       {node("met", "Dane metryczne i kod", def.metric.fields.length, "Ekran 1")}
       {def.form.steps.map((s: any, i: number) => node("st:" + i, s.title, s.fields.length, `Ekran ${i + 2}`))}
       {node("viz", "Wynik i raport", null, `Ekran ${def.form.steps.length + 2}`)}
-      <H>Wynik</H>{node("logic", "Logika i normy")}{node("cases", "Przypadki testowe", BS.key === "b36" ? casesOf().length : 0)}{node("msg", "Komunikaty walidacji")}
+      <H>Wynik</H>{node("logic", "Logika i normy")}{node("cases", "Przypadki testowe", casesOf().length)}{node("msg", "Komunikaty walidacji")}
       <H>Publikacja</H>{node("ver", "Wersje, status i kody", T().versions.length)}
       <p className="px-3 py-5 text-[10.5px] leading-relaxed text-muted-foreground/70">Skróty: <Kbd>[</Kbd> <Kbd>]</Kbd> panele · <Kbd>Ctrl</Kbd>+<Kbd>Z</Kbd> cofnij · <Kbd>Ctrl</Kbd>+<Kbd>B</Kbd> menu</p>
     </aside>
@@ -529,7 +529,7 @@ function LogicView({ def }: { def: any }) {
       action={<><Button variant="outline" size="sm" onClick={() => dl(`logika-b36-v${editV().n}.json`, JSON.stringify({ ageGroups: def.ageGroups, steps: def.steps, indicators: def.indicators }, null, 2))}><DownloadSimpleIcon data-icon="inline-start" />Pobierz plik logiki</Button><Button variant="outline" size="sm" disabled={ro()} onClick={() => toast.info("Wgrano nową wersję logiki (prototyp)", { description: "Uruchom porównanie wyników." })}><FileArrowUpIcon data-icon="inline-start" />Wgraj nową wersję</Button></>}>
       <div className="flex flex-wrap items-stretch gap-2">{flow.map(([a, b, c], i) => <div key={a} className="contents"><div className="min-w-36 flex-1 border border-t-[3px] bg-background px-3 py-2.5" style={{ borderTopColor: c }}><b className="text-xs">{a}</b><div className="text-[11px] text-muted-foreground">{b}</div></div>{i < flow.length - 1 && <ArrowRightIcon className="self-center text-muted-foreground" />}</div>)}</div>
     </Section>
-    <Section eyebrow="Historia" title="Wersje logiki" action={<Button size="sm" variant="outline" onClick={() => { const a = runCases(activeVersion(t)!.def), b = runCases(editV().def); const diff: string[] = []; a.forEach((x, i) => { if (JSON.stringify(x.r?.values) !== JSON.stringify(b[i].r?.values)) diff.push(x.c.id) }); BS.cmpRun = { same: casesOf().length - diff.length, diff }; re((v) => v + 1) }}>Porównaj wyniki: v{activeVersion(t)!.n} ↔ v{editV().n}</Button>}>
+    <Section eyebrow="Historia" title="Wersje logiki" action={<Button size="sm" variant="outline" onClick={() => { const da = dataOf(activeVersion(t)!), db = dataOf(editV()); if (!da || !db) return; const diff = da.cases.filter((c) => JSON.stringify(caseResult(da, c, todayISO())) !== JSON.stringify(caseResult(db, c, todayISO()))).map((c) => c.id); BS.cmpRun = { same: casesOf().length - diff.length, diff }; re((v) => v + 1) }}>Porównaj wyniki: v{activeVersion(t)!.n} ↔ v{editV().n}</Button>}>
       <Table><TableHeader><TableRow><TableHead className={th}>Wersja</TableHead><TableHead className={th}>Wgrano</TableHead><TableHead className={th}>Status</TableHead><TableHead /></TableRow></TableHeader>
         <TableBody>{t.versions.map((v) => <TableRow key={v.n}><TableCell>logika v{v.n}</TableCell><TableCell>{v.date}</TableCell><TableCell><VerBadge s={v.status} /></TableCell><TableCell className="text-right"><Button size="xs" variant="outline" onClick={() => dl(`logika-b36-v${v.n}.json`, "{}")}><DownloadSimpleIcon />Pobierz</Button></TableCell></TableRow>)}</TableBody></Table>
       {BS.cmpRun && <p className={cn("mt-3 flex items-center gap-1.5 text-xs animate-in fade-in-0", BS.cmpRun.diff.length ? "text-warning" : "text-success")}>{BS.cmpRun.diff.length ? <WarningIcon weight="fill" /> : <CheckCircleIcon weight="fill" />}Porównanie na {casesOf().length} przypadkach: <b>{BS.cmpRun.same}/{casesOf().length} identycznych</b>{BS.cmpRun.diff.length > 0 && ` · różnice: ${BS.cmpRun.diff.join(", ")}`}</p>}
@@ -544,22 +544,29 @@ function LogicView({ def }: { def: any }) {
 }
 function CasesView() {
   const [, re] = useState(0)
-  if (BS.key !== "b36") return <Section eyebrow="Kontrola jakości" title="Przypadki testowe" desc="Dla DKCP przypadki to „odpowiedzi A–W → oczekiwany tekst raportu” (8 przypadków z kalkulatora Pracowni)." />
-  const res = BS.casesRun, ok = res ? res.filter((x: any) => x.ok).length : 0
+  const isB = BS.key === "b36", v = editV(), res: CasesRun | null = BS.casesRun?.ver === v ? BS.casesRun.run : null
+  const run = () => { const r = runOf(v); if (!r) return; BS.casesRun = { ver: v, run: r }; re((x) => x + 1); (r.passed ? toast.success : toast.error)(`${r.ok}/${r.total} przypadków zgodnych`) }
   return (
-    <Section eyebrow="Kontrola jakości" title="Przypadki testowe" desc="Wypełnione arkusze z wynikami policzonymi przez Pracownię (kalkulator B3/6 v.07). Uruchamiane automatycznie przed każdą publikacją."
-      action={<><Button variant="outline" size="sm"><FileArrowUpIcon data-icon="inline-start" />Wgraj przypadki</Button><Button size="sm" onClick={() => { BS.casesRun = runCases(editV().def); re((x) => x + 1); const n = BS.casesRun.filter((x: any) => x.ok).length; (n === casesOf().length && n > 0 ? toast.success : toast.error)(`${n}/${casesOf().length} przypadków zgodnych`) }}><PlayIcon data-icon="inline-start" />Uruchom wszystkie</Button></>}>
-      {res && <div className={cn("mb-3 flex items-center gap-3 border border-l-[3px] px-3 py-2 text-xs animate-in fade-in-0", ok === res.length ? "border-l-success bg-success/5" : "border-l-destructive bg-destructive/5")}>
-        <div className="relative h-2 w-40 overflow-hidden bg-muted"><div className={cn("absolute inset-y-0 left-0", ok === res.length ? "bg-success" : "bg-destructive")} style={{ width: `${(ok / res.length) * 100}%` }} /></div>
-        <b className={ok === res.length ? "text-success" : "text-destructive"}>{ok}/{res.length} zgodnych</b><span className="text-muted-foreground">obliczone silnikiem na tabelach norm klienta · {nowHM()}</span></div>}
-      <Table><TableHeader><TableRow><TableHead className={th}>Przypadek</TableHead><TableHead className={th}>Wiek</TableHead><TableHead className={th}>Grupa norm</TableHead><TableHead className={th}>Oczekiwane obszary</TableHead><TableHead className={th}>Wynik</TableHead></TableRow></TableHeader>
-        <TableBody>{casesOf().map((c, i) => { const x = res?.[i], e = c.expected.areas
-          return <TableRow key={c.id}><TableCell className="font-semibold">{c.id}</TableCell><TableCell>{c.expected.age}</TableCell><TableCell>{x?.r ? `${x.r.group.from}–${x.r.group.to}` : "–"}</TableCell>
-            <TableCell><span className="flex gap-1">{AREAS.map((a) => { const v = e[a.label]; return <span key={a.key} title={a.label} className="inline-grid w-6 place-items-center text-[11px] font-bold text-white" style={{ background: v == null ? "var(--muted-foreground)" : a.color, opacity: v == null ? 0.3 : 0.45 + (v / 10) * 0.55 }}>{v ?? "–"}</span> })}</span></TableCell>
-            <TableCell>{!x ? <span className="text-muted-foreground">—</span> : x.ok ? <Badge className="bg-success/10 text-success"><CheckCircleIcon weight="fill" />zgodny</Badge> : <Badge variant="destructive"><WarningCircleIcon weight="fill" />{x.diffs.slice(0, 2).join("; ")}</Badge>}</TableCell></TableRow> })}</TableBody></Table>
+    <Section eyebrow="Kontrola jakości" title="Przypadki testowe"
+      desc={isB ? "Wypełnione arkusze z wynikami policzonymi przez Pracownię (kalkulator B3/6 v.07): STEN testów, skal i obszarów. Uruchamiane automatycznie przed każdą publikacją."
+        : "Odpowiedzi A–W z kalkulatora Pracowni i oczekiwany tekst raportu: porównywany cały tekst. Uruchamiane automatycznie przed każdą publikacją."}
+      action={<><Button variant="outline" size="sm"><FileArrowUpIcon data-icon="inline-start" />Wgraj przypadki</Button><Button size="sm" disabled={!dataOf(v)} onClick={run}><PlayIcon data-icon="inline-start" />Uruchom wszystkie</Button></>}>
+      {res && <div className={cn("mb-3 flex flex-wrap items-center gap-3 border border-l-[3px] px-3 py-2 text-xs animate-in fade-in-0", res.passed ? "border-l-success bg-success/5" : "border-l-destructive bg-destructive/5")}>
+        <div className="relative h-2 w-40 overflow-hidden bg-muted"><div className={cn("absolute inset-y-0 left-0", res.passed ? "bg-success" : "bg-destructive")} style={{ width: `${(res.ok / Math.max(1, res.total)) * 100}%` }} /></div>
+        <b className={res.passed ? "text-success" : "text-destructive"}>{res.ok}/{res.total} zgodnych</b><span className="text-muted-foreground">v{v.n} · obliczone kodem aplikacji na tabelach {isB ? "norm" : "i słowniku"} tej wersji · {nowHM()}</span></div>}
+      <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead className={th}>Przypadek</TableHead><TableHead className={th}>Wiek · płeć</TableHead>{isB && <><TableHead className={th}>Grupa norm</TableHead><TableHead className={th}>Oczekiwane obszary</TableHead></>}<TableHead className={th}>Wynik</TableHead></TableRow></TableHeader>
+        <TableBody>{(res?.rows ?? runRowsIdle()).map((x) => (
+          <TableRow key={x.id} className="align-top"><TableCell className="font-semibold">{x.id}</TableCell><TableCell className="whitespace-nowrap">{x.meta.replace(/^wiek /, "")}</TableCell>
+            {isB && <><TableCell>{x.group ?? "–"}</TableCell>
+              <TableCell><span className="flex gap-1">{x.areas.map((a, i) => <span key={a.label} title={`${a.label}: ${a.sten ?? "–"}`} className="inline-grid w-6 place-items-center text-[11px] font-bold text-white" style={{ background: a.sten == null ? "var(--muted-foreground)" : `var(--chart-${i + 1})`, opacity: a.sten == null ? 0.3 : 0.45 + (a.sten / 10) * 0.55 }}>{a.sten ?? "–"}</span>)}</span></TableCell></>}
+            <TableCell className="whitespace-normal">{!res ? <span className="text-muted-foreground">—</span> : x.ok ? <Badge className="bg-success/10 text-success"><CheckCircleIcon weight="fill" />zgodny</Badge>
+              : <div className="grid gap-1"><Badge variant="destructive"><WarningCircleIcon weight="fill" />{x.diffs.length} {x.diffs.length === 1 ? "różnica" : "różnic"}</Badge>
+                <ul className="grid gap-0.5 text-[11px] text-destructive">{x.diffs.slice(0, 6).map((d, i) => <li key={i} className="break-words">{d}</li>)}{x.diffs.length > 6 && <li className="text-muted-foreground">… i {x.diffs.length - 6} więcej</li>}</ul></div>}</TableCell></TableRow>))}</TableBody></Table></div>
     </Section>
   )
 }
+/** The rows before a run: the cases of the version, without a status. */
+function runRowsIdle() { const d = dataOf(editV()); return d ? d.cases.map((c) => ({ id: c.id, ...caseMeta(d, c, todayISO()), areas: Object.entries((c.expected.areas ?? {}) as Record<string, number | null>).map(([label, sten]) => ({ label, sten })), ok: false, diffs: [] })) : [] }
 function VizView({ def }: { def: any }) {
   const isB = BS.key === "b36", dis = ro()
   const items = ["Baner narzędzia", "Komunikat w ramce (odpowiedzialność diagnosty)", "Podsumowanie metryczki: Osoba badana (pole do wpisania ręcznie), data urodzenia, data badania, wiek, płeć, kod", ...(isB ? ["Profil obszarów (STEN + przedziały ufności 90% i 95%)", "Profil skal pogrupowany według obszarów", "Tabela wyników z oznaczeniem mocnych i słabszych stron", "Wyniki testów (Ws → STEN)"] : ["Tabela B: wynik B → poziom klasy"]), "Opis wyników ze słownika (wersje: dziewczynka / chłopiec)", ...(isB ? ["Zalecenia"] : [])]

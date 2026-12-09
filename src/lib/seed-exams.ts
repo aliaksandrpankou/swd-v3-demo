@@ -30,12 +30,11 @@ onToolData("b3-6", (data) => {
   bump()
 })
 
-// Demonstration examinations of DKCP: a few reference cases, built as the portal builds them.
+// Demonstration examinations of DKCP: one per reference case, built as the portal builds them.
 onToolData("pdj", (data) => {
-  ;["pdj-02", "pdj-05", "pdj-08"].forEach((id, i) => {
-    const c = data.cases.find((x) => x.id === id)
+  data.cases.forEach((c, i) => {
     const code = CODES.find((x) => x.tool === "dkcp" && !x.test && !x.used)
-    if (!c || !code) return
+    if (!code) return
     const d = new Date(); d.setDate(d.getDate() - (i * 4 + 2)); const date = d.toISOString().slice(0, 10)
     const fill = dkcpCaseFill(data, c, date)
     const m = checkToolMetric(data, fill.metric, date, 1)

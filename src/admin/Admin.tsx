@@ -187,7 +187,7 @@ function CodesPage() {
   const q = CT.q.trim().toUpperCase(), hit = q.length >= 4 ? CODES.find((c) => c.code === q) : null
   const toolItems: [string, string][] = [["", "Wszystkie narzędzia"], ...ORDER.map((k) => [k, TOOLS[k].short] as [string, string])]
   const codes = CODES.filter((c) => (!CT.tool || c.tool === CT.tool) && (!CT.st || (CT.st === "wolne" ? !c.used && !c.test : CT.st === "uzyte" ? !!c.used : c.test)) && (!q || c.code.includes(q)))
-  const exams = EXAMS.filter((e) => (!CT.tool || e.tool === CT.tool) && (!q || e.code.includes(q)))
+  const exams = EXAMS.filter((e) => (!CT.tool || e.tool === CT.tool) && (!q || e.code.includes(q))).sort((a, b) => b.date.localeCompare(a.date))
   return (
     <>
       <PageHead eyebrow="Kody i badania" title="Kody dostępu i badania" desc="Sprawdź kod (np. gdy dzwoni diagnosta), wygeneruj nową partię, otwórz wynik, wyeksportuj dane." action={<Button onClick={() => setGen(true)}><PlusIcon data-icon="inline-start" />Generuj kody</Button>} />

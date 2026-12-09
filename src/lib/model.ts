@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react"
 /** @deprecated data.json is a trimmed copy; use src/data/tools/*.json via loadToolData (src/lib/tool-data.ts).
  *  Still read by the admin builder's structure (T06); the portal runs both tools on the domain. */
 import raw from "@/data/data.json"
+import type { ToolData } from "@/lib/tool-data"
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type Def = any
@@ -64,7 +65,9 @@ function dkcpDef(): Def {
 }
 
 export type VStatus = "Aktywna" | "Szkic" | "Archiwalna"
-export type Version = { n: number; status: VStatus; def: Def; date: string }
+/** `data`: the version's own published data (definition, norms, dictionary, cases). Absent = the synced
+ *  version of the app (src/data/tools); a draft gets a copy, so a changed norm shows up in its cases run. */
+export type Version = { n: number; status: VStatus; def: Def; date: string; data?: ToolData }
 export type Tool = { key: string; short: string; full: string; prefix: string; digits: number; age: string; time: string; status: string; desc: string; versions: Version[]; log: { at: string; who: string; txt: string }[] }
 export const mkVersion = (n: number, status: VStatus, def: Def, date: string): Version => ({ n, status, def: clone(def), date })
 
