@@ -2,10 +2,10 @@
 // the app's own domain code. The JSON files are loaded with dynamic import() so the gate and the tools list
 // do not wait for ~2.5 MB of B3/6 data.
 //
-// The report renderer and the accepted text difference mirror pracownia/server/tools/case-runner.ts
+// The report renderer mirrors pracownia/server/tools/case-runner.ts
 // (it lives outside domain/, so it is not synced).
 
-import { parseReferenceCase, runCases, type CaseOutcome, type ReferenceCase, type ReportRenderer, type TextTolerance } from "@/domain/cases"
+import { parseReferenceCase, runCases, type CaseOutcome, type ReferenceCase, type ReportRenderer } from "@/domain/cases"
 import { buildReport, type Dictionary, type ReportAnswer } from "@/domain/report"
 import type { CalculationTables } from "@/domain/scoring"
 import { parseToolDefinition, type ToolDefinition } from "@/domain/tool-definition"
@@ -67,15 +67,6 @@ export function loadToolData(slug: ToolSlug): Promise<ToolData> {
   return pending
 }
 
-/**
- * Known difference, accepted by the client (same as the app): dictionary F4 reads "częśc słów" where the
- * calculator, and so pdj-01 and pdj-02, read "część słów". The data are not corrected.
- */
-export const TEXT_TOLERANCES: Record<ToolSlug, readonly TextTolerance[]> = {
-  "b3-6": [],
-  pdj: [{ caseIds: ["pdj-01", "pdj-02"], received: "częśc słów", expected: "część słów" }],
-}
-
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value)
 
 /** The case's report text from the definition's template; a report that cannot be built becomes the received text. */
@@ -94,5 +85,5 @@ export const renderReport: ReportRenderer = ({ definition, dictionary, input, re
 
 /** Runs every reference case of the tool exactly as the app's admin does. */
 export function runToolCases(data: ToolData): CaseOutcome[] {
-  return runCases(data.definition, data.tables, data.dictionary, [...data.cases], { renderReport, textTolerances: TEXT_TOLERANCES[data.slug] })
+  return runCases(data.definition, data.tables, data.dictionary, [...data.cases], { renderReport })
 }

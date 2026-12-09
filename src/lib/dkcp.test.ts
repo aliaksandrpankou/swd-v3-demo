@@ -3,7 +3,7 @@ import { normalizeReportText } from "@/domain/cases"
 import { NBSP } from "@/domain/report"
 import { checkDkcpStep, dkcpCaseFill, dkcpCaseResult, dkcpNumberError, dkcpStep, optionDisabled, toggle, type DkcpOutcome, type DkcpView } from "@/lib/dkcp"
 import { checkToolMetric } from "@/lib/b36"
-import { loadToolData, TEXT_TOLERANCES, type ToolData } from "@/lib/tool-data"
+import { loadToolData, type ToolData } from "@/lib/tool-data"
 import type { MultiChoiceItem } from "@/domain/tool-definition"
 
 const TODAY = "2026-12-09"
@@ -17,8 +17,7 @@ const caseOf = (id: string) => data.cases.find((c) => c.id === id)!
 describe("DKCP screen text = expected text of every reference case", () => {
   it.each(["pdj-01", "pdj-02", "pdj-03", "pdj-04", "pdj-05", "pdj-06", "pdj-07", "pdj-08"])("%s", (id) => {
     const c = caseOf(id)
-    const tolerated = (TEXT_TOLERANCES.pdj.filter((t) => t.caseIds.includes(id))).reduce((s, t) => s.replaceAll(t.received, t.expected), normalizeReportText(textOf(dkcpCaseResult(data, c, TODAY))))
-    expect(tolerated).toBe(normalizeReportText(String(c.expected.text)))
+    expect(normalizeReportText(textOf(dkcpCaseResult(data, c, TODAY)))).toBe(normalizeReportText(String(c.expected.text)))
   })
 })
 
