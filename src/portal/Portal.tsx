@@ -5,23 +5,20 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Field, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import { Checkbox } from "@/components/ui/checkbox"
-import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { confirm } from "@/components/confirm"
 import { DISC, MSG } from "@/lib/content"
-import { FRAMES, ORDER, TOOLS, activeVersion, bump, fmt, go, type Tool } from "@/lib/model"
+import { FRAMES, ORDER, TOOLS, activeVersion, bump, go, type Tool } from "@/lib/model"
 import { MetricField, Err, Hint } from "./fields"
 import { X, acceptCode, advance, checkMetric, computeB36, computeDkcp, currentAge, startExam, visible, type ExamState } from "./exam"
 import { ageRangeText, b36Steps, checkStep, inactiveTests, numberError } from "@/lib/b36"
-import { checkDkcpStep, dkcpNumberError, dkcpStep, optionDisabled, toggle } from "@/lib/dkcp"
+import { checkDkcpStep, dkcpNumberError, dkcpStep } from "@/lib/dkcp"
 import { SLUG_OF } from "@/lib/tool-data"
 import { useToolData } from "@/lib/use-tool-data"
 import type { AnswerItem } from "@/domain/tool-definition"
 import { ageGroupFor } from "@/domain/age"
 import { B36Result, DkcpResult } from "./Result"
+import { DkcpRows, ObsRows, ScoreRows } from "./rows"
 import { cn } from "cn"
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -144,7 +141,8 @@ function Stepper({ E }: { E: ExamState }) {
 export function ExamView({ k }: { k: string }) {
   const { data, error, retry } = useToolData(SLUG_OF[k] ?? "b3-6")
   if (!data) return <DataLoading error={error} retry={retry} />
-  if (!X.exam || X.exam.tool !== k || X.exam.data !== data) startExam(k, { data, quiet: true })
+  // an examination started from the admin may run on a draft's own data, so it is kept for its tool
+  if (!X.exam || X.exam.tool !== k) startExam(k, { data, quiet: true })
   const E = X.exam!, t = TOOLS[E.tool], last = E.step === E.steps.length - 1
   let inner: ReactNode
   if (E.step === 0) inner = <MetricStep E={E} />
@@ -261,7 +259,6 @@ function MetricStep({ E }: { E: ExamState }) {
 /* step 2 (B3/6): behaviour during the examination — the "observations" step of the definition */
 function currentGroup(E: ExamState) { const g = ageGroupFor(E.accepted!.demographics.age, E.def.ageGroups as { id: string; from: string; to: string }[]); return g.ok ? g.group : E.def.ageGroups[0] }
 function stepsOf(E: ExamState) { return b36Steps(E.def, currentGroup(E).id) }
-const choiceLabel = (item: AnswerItem, v: string) => (item.kind !== "number" && item.optionLabels?.[v]) || v
 function ObsStep({ E }: { E: ExamState }) {
   const st = stepsOf(E).find((s) => s.id === "observations")!
   const items = st.items.filter((i) => i.kind === "single")
@@ -280,25 +277,7 @@ function ObsStep({ E }: { E: ExamState }) {
   return (
     <>
       <p className={lead}><b>{st.title}.</b> Zaznacz, jak funkcjonowała osoba badana podczas sesji diagnostycznej. Odpowiednie opisy pojawią się w generowanym opisie wyników. Po uzupełnieniu wszystkich pozycji kliknij „Dalej”. Jeśli nie chcesz, aby System Wsparcia Diagnosty stworzył opisy zachowania osoby badanej podczas badania, kliknij „Pomiń”.</p>
-      <Card className="gap-0 py-0">
-        {items.map((f, i) => {
-          const set = !!E.obs[f.id], bad = miss.includes(f.id)
-          return (
-            <div key={f.id} data-missing={bad || undefined} className={cn("grid gap-x-4 gap-y-1 px-4 py-2.5 transition-colors sm:grid-cols-[190px_1fr]", i && "border-t", bad && "bg-destructive/5 shadow-[inset_3px_0_0_var(--destructive)]", !bad && "hover:bg-muted/40")}>
-              <div id={"o-" + f.id} className={cn("flex items-center gap-1.5 pt-1.5 text-[13px] font-semibold", set ? "text-foreground" : "text-foreground/70")}>
-                {set ? <CheckIcon weight="bold" className="size-3.5 text-success" /> : <span className="size-3.5" />}{f.label}
-              </div>
-              <RadioGroup aria-labelledby={"o-" + f.id} value={E.obs[f.id] ?? ""} onValueChange={(v) => { E.obs[f.id] = v as string; bump() }} className="flex flex-wrap gap-x-3 gap-y-0">
-                {f.kind === "single" && f.options.map((o) => (
-                  <Label key={o} className="cursor-pointer gap-2 px-2 py-1.5 text-[13px] font-normal whitespace-nowrap text-foreground/70 transition-colors hover:bg-muted hover:text-foreground has-data-checked:bg-primary/5 has-data-checked:font-semibold has-data-checked:text-primary">
-                    <RadioGroupItem value={o} />{choiceLabel(f, o)}
-                  </Label>
-                ))}
-              </RadioGroup>
-            </div>
-          )
-        })}
-      </Card>
+      <ObsRows items={items} values={E.obs} missing={miss} onChange={(id, v) => { E.obs[id] = v; bump() }} />
       <Actions left={<Progress done={filled} total={items.length} label="Uzupełniono" />}>
         <Button variant="outline" size="lg" className="h-10 text-sm" onClick={() => confirm({ title: st.skipMessage ?? MSG.skip, icon: <InfoIcon />, cancel: "Chcę wprowadzić dane", ok: "Rozumiem, idź dalej", onOk: () => { E.obs = {}; E.skipObs = true; advance() } })}>Pomiń</Button>
         <NextBtn onClick={onNext} />
@@ -331,38 +310,7 @@ function ScoresStep({ E }: { E: ExamState }) {
       <p className={lead}><b>Wyniki surowe testów.</b> Wpisz wyniki surowe (Ws) z arkusza odpowiedzi. Wiek <b className="font-mono">{E.age!.text}</b> — grupa norm <b className="font-mono">{g.from}–{g.to}</b>.</p>
       {off.length > 0 && <div className="mb-4"><Notice>Testy nieprzeprowadzane w tym wieku są ukryte: <b>{off.map((f) => f.label.split(".")[0]).join(", ")}</b>.</Notice></div>}
       {E.showErr && nErr > 0 && <div className="mb-4"><Notice tone="destructive">{anyRange ? MSG.scores : MSG.form} Popraw pola: {nErr}.</Notice></div>}
-      <Card className="gap-0 py-0">
-        <Table className="text-[13px]">
-          <TableHeader><TableRow className="bg-muted/50 hover:bg-muted/50">
-            <TableHead className="w-12 text-[11px] tracking-wide text-muted-foreground uppercase">Nr</TableHead>
-            <TableHead className="text-[11px] tracking-wide text-muted-foreground uppercase">Test</TableHead>
-            <TableHead className="text-right text-[11px] tracking-wide text-muted-foreground uppercase">Wynik surowy</TableHead>
-            <TableHead className="text-[11px] tracking-wide text-muted-foreground uppercase max-sm:hidden">Zakres</TableHead>
-          </TableRow></TableHeader>
-          <TableBody>
-            {st.items.map((f) => {
-              if (f.kind !== "number") return null
-              const label = f.label ?? f.id, n = label.split(".")[0], err = E.errs[f.id], v = E.raw[f.id] ?? "", ok = String(v).trim() !== "" && !numberError(f, v)
-              return (
-                <TableRow key={f.id} className="group/row align-top focus-within:bg-primary/5 hover:bg-muted/30">
-                  <TableCell className={cn("pt-3.5 font-mono text-xs font-semibold", ok ? "text-success" : "text-muted-foreground/60")}>{n}</TableCell>
-                  <TableCell className="pt-3.5 whitespace-normal">
-                    <label htmlFor={"r-" + f.id}>{label.replace(/^\w+\.\s*/, "")}</label>
-                    {err && <div id={"re-" + f.id}><Err>{err}</Err></div>}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Input id={"r-" + f.id} inputMode="decimal" autoComplete="off" value={v} aria-invalid={!!err || undefined} aria-describedby={err ? "re-" + f.id : undefined}
-                      onChange={(e) => { E.raw[f.id] = e.target.value; bump() }}
-                      onBlur={(e) => { const m = numberError(f, e.target.value); if (m) E.errs[f.id] = m; else delete E.errs[f.id]; bump() }}
-                      className="ml-auto h-9 w-28 bg-background text-right font-mono text-sm md:text-sm" />
-                  </TableCell>
-                  <TableCell className="pt-3.5 font-mono text-xs text-muted-foreground/70 transition-colors group-focus-within/row:text-primary max-sm:hidden">{fmt(f.min)}–{fmt(f.max)}{(f.step ?? 1) !== 1 ? " · co " + fmt(f.step) : ""}</TableCell>
-                </TableRow>
-              )
-            })}
-          </TableBody>
-        </Table>
-      </Card>
+      <ScoreRows items={st.items} values={E.raw} errs={E.errs} onChange={(id, v) => { E.raw[id] = v; bump() }} onError={(id, m) => { if (m) E.errs[id] = m; else delete E.errs[id]; bump() }} />
       <p className="mt-2.5 flex items-center gap-1.5 text-xs text-muted-foreground/80"><InfoIcon className="size-3.5" />Liczby dziesiętne wpisuj z przecinkiem lub kropką. Znak minus może być dowolny (-, −, –).</p>
       <Actions left={<Progress done={filled} total={st.items.length} label="Wpisano" />}><NextBtn onClick={onNext} /></Actions>
     </>
@@ -371,7 +319,6 @@ function ScoresStep({ E }: { E: ExamState }) {
 
 /* step 2 (DKCP): answers A–W — the one form step of the definition; the rules (optional A and J, B 0–150,
    option 1 of C and G excludes the others) come from the definition through the domain */
-const optCls = "cursor-pointer gap-2 px-2 py-1.5 font-mono text-[13px] font-normal text-foreground/70 hover:bg-muted has-data-checked:bg-primary/5 has-data-checked:font-semibold has-data-checked:text-primary has-disabled:cursor-not-allowed has-disabled:opacity-40"
 function DkcpStep({ E }: { E: ExamState }) {
   const st = dkcpStep(E.data, E.accepted!.demographics)
   const req = st.items.filter((i) => i.required)
@@ -395,39 +342,7 @@ function DkcpStep({ E }: { E: ExamState }) {
       <p className={lead}><b>{st.title}.</b> Zaznacz odpowiedzi zgodnie z arkuszem. Pozycje {req.length < st.items.length ? st.items.filter((i) => !i.required).map((i) => i.id).join(" i ") : "–"} są nieobowiązkowe. W pozycjach wielokrotnego wyboru odpowiedź 1 może wykluczać pozostałe — wtedy są wyszarzone.</p>
       {E.showErr && rangeErr && <div className="mb-4"><Notice tone="destructive">{MSG.scores}</Notice></div>}
       {E.showErr && !rangeErr && missing.size > 0 && <div className="mb-4"><Notice tone="destructive">{MSG.partial}</Notice></div>}
-      <Card className="gap-0 py-0">
-        {st.items.map((f, i) => {
-          const err = E.errs[f.id], v = E.ans[f.id], miss = missing.has(f.id)
-          let ctl: ReactNode
-          if (f.kind === "number") ctl = (
-            <div className="flex items-center gap-2">
-              <Input inputMode="numeric" autoComplete="off" aria-label={f.label ?? f.id} value={v ?? ""} aria-invalid={!!err || undefined} aria-describedby={err ? "de-" + f.id : undefined}
-                onChange={(e) => { E.ans[f.id] = e.target.value; if (E.errs[f.id] && !dkcpNumberError(f, e.target.value)) delete E.errs[f.id]; bump() }}
-                onBlur={(e) => { const m = dkcpNumberError(f, e.target.value); if (m) E.errs[f.id] = m; else delete E.errs[f.id]; bump() }}
-                className="h-9 w-28 bg-background text-right font-mono text-sm md:text-sm" />
-              <span className="font-mono text-xs text-muted-foreground">{fmt(f.min)}–{fmt(f.max)}</span>
-            </div>
-          )
-          else if (f.kind === "multi") {
-            const arr: string[] = v || []
-            ctl = <div role="group" aria-labelledby={"d-" + f.id} className="flex flex-wrap gap-x-1 gap-y-0">{f.options.map((o) => (
-              <Label key={o} className={optCls}>
-                <Checkbox checked={arr.includes(o)} disabled={optionDisabled(f, arr, o)} onCheckedChange={(c) => { E.ans[f.id] = toggle(f, arr, o, !!c); bump() }} />{choiceLabel(f, o)}
-              </Label>
-            ))}</div>
-          } else ctl = (
-            <RadioGroup aria-labelledby={"d-" + f.id} value={v ?? ""} onValueChange={(nv) => { E.ans[f.id] = nv; bump() }} className="flex flex-wrap gap-x-1 gap-y-0">
-              {f.options.map((o) => <Label key={o} className={optCls}><RadioGroupItem value={o} />{choiceLabel(f, o)}</Label>)}
-            </RadioGroup>
-          )
-          return (
-            <div key={f.id} data-missing={miss || undefined} className={cn("grid grid-cols-[52px_1fr] gap-3 px-4 py-2", i && "border-t", (err || miss) && "bg-destructive/5 shadow-[inset_3px_0_0_var(--destructive)]")}>
-              <div id={"d-" + f.id} className="pt-1.5 font-mono text-sm font-bold text-primary">{f.label ?? f.id}{!f.required && <span className="ml-0.5 text-[10px] font-normal text-muted-foreground">opc.</span>}</div>
-              <div>{ctl}{err && <div id={"de-" + f.id}><Err>{err}</Err></div>}</div>
-            </div>
-          )
-        })}
-      </Card>
+      <DkcpRows items={st.items} values={E.ans} errs={E.errs} missing={missing} onChange={(id, v) => { E.ans[id] = v; bump() }} onError={(id, m) => { if (m) E.errs[id] = m; else delete E.errs[id]; bump() }} />
       <Actions left={<Progress done={filled} total={req.length} label="Uzupełniono" />}><NextBtn onClick={onNext} /></Actions>
     </>
   )

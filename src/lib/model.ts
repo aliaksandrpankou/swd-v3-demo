@@ -1,15 +1,10 @@
 /* In-memory prototype state: tools, versions, access codes, examinations. Invented data only. */
 import { useSyncExternalStore } from "react"
-/** @deprecated data.json is a trimmed copy; use src/data/tools/*.json via loadToolData (src/lib/tool-data.ts).
- *  Still read by the admin builder's structure (T06); the portal runs both tools on the domain. */
-import raw from "@/data/data.json"
-import type { ToolData } from "@/lib/tool-data"
+import { SLUG_OF, type ToolData } from "@/lib/tool-data"
+import { peekToolData } from "@/lib/use-tool-data"
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type Def = any
-export const D: any = raw
-export const B36: Def = D.b36
-export const TABLES: any = D.tables
 
 /* ---------- formatting & validation ---------- */
 export const fmt = (n: number | null | undefined, d?: number) =>
@@ -58,28 +53,31 @@ export const FRAMES: Record<string, { title: string; fields: string[]; age?: boo
     { title: "Badanie", fields: ["examiner", "examinationDate"], age: true },
   ],
 }
-function dkcpDef(): Def {
-  const p = clone(D.pdj)
-  return { slug: "dkcp", name: "Diagnoza kompetencji czytania i pisania (DKCP)", ageGroups: p.ageGroups, metric: p.metric,
-    form: { steps: p.form.steps.map((s: any) => ({ ...s, title: "Pomiar jakościowy" })) }, steps: [], indicators: [], resultsTable: [] }
-}
 
 export type VStatus = "Aktywna" | "Szkic" | "Archiwalna"
 /** `data`: the version's own published data (definition, norms, dictionary, cases). Absent = the synced
- *  version of the app (src/data/tools); a draft gets a copy, so a changed norm shows up in its cases run. */
+ *  version of the app (src/data/tools); a draft gets a copy, so a changed field shows up in its preview,
+ *  its test examination and its cases run. `def`: only for a tool made in the prototype (no app data). */
 export type Version = { n: number; status: VStatus; def: Def; date: string; data?: ToolData }
 export type Tool = { key: string; short: string; full: string; prefix: string; digits: number; age: string; time: string; status: string; desc: string; versions: Version[]; log: { at: string; who: string; txt: string }[] }
 export const mkVersion = (n: number, status: VStatus, def: Def, date: string): Version => ({ n, status, def: clone(def), date })
 
 export const TOOLS: Record<string, Tool> = {
-  b36: { key: "b36", short: "B3/6", full: B36.name, prefix: "B36", digits: 9, age: "3;0–6;11", time: "ok. 90 min", status: "Aktywne",
+  b36: { key: "b36", short: "B3/6", full: "Bateria diagnozy rozwoju psychomotorycznego dzieci w wieku 3–6 lat (B3/6)", prefix: "B36", digits: 9, age: "3;0–6;11", time: "ok. 90 min", status: "Aktywne",
     desc: "Bateria do diagnozy rozwoju psychomotorycznego dzieci w wieku od 3 do 6 lat. Przygotuj zeszyt odpowiedzi i arkusz wyników: wyniki surowe wpisujesz po zakończeniu badania.",
-    versions: [mkVersion(1, "Aktywna", B36, "05.12.2026")], log: [] },
+    versions: [mkVersion(1, "Aktywna", null, "05.12.2026")], log: [] },
   dkcp: { key: "dkcp", short: "DKCP", full: "Diagnoza kompetencji czytania i pisania u uczniów szkół podstawowych. Pomiar jakościowy", prefix: "PDJ", digits: 9, age: "7;0–15;11", time: "ok. 45 min", status: "Aktywne",
     desc: "Pomiar jakościowy umiejętności czytania i pisania. Wynik ma postać opisu słownego.",
-    versions: [mkVersion(1, "Aktywna", dkcpDef(), "04.12.2026")], log: [] },
+    versions: [mkVersion(1, "Aktywna", null, "04.12.2026")], log: [] },
 }
 export const ORDER: string[] = ["dkcp", "b36"]
+/** The definition a version is edited and run with: its own copy (a draft), the synced published version
+ *  (null while it loads), or the prototype's own `def` of a tool that has no app data. */
+export function defOf(t: Tool, v: Version): Def | null {
+  if (v.data) return v.data.definition
+  const slug = SLUG_OF[t.key]
+  return slug ? peekToolData(slug)?.definition ?? null : v.def
+}
 export const activeVersion = (t: Tool) => t.versions.find((v) => v.status === "Aktywna")
 export const draftVersion = (t: Tool) => t.versions.find((v) => v.status === "Szkic")
 

@@ -11,17 +11,16 @@ It is shown to the client for feedback; the real app lives in `C:\dev\pracownia`
 - Colours only through theme tokens in `src/index.css` (`--primary`, `--chart-1..5`, `--success`, `--warning`, `--info`, `--page`).
   No hard-coded hex colours in components. Hints are muted and turn `primary` on focus; never yellow hint boxes.
 - No real persons' data. Examples are the client's reference cases with invented people.
-- Norm tables and scoring (`src/lib/engine.ts`, `src/data/data.json`) must give 10/10 on the B3/6 cases
+- Norm tables and scoring (`src/data/tools/*.json` and `src/domain/**`, both synced from the app) must give 10/10 on the B3/6 cases
   (admin → B3/6 → Przypadki testowe → Uruchom wszystkie). Never change norm values to make something pass.
 - No AI attribution in commits.
 
 ## Structure
 - `src/App.tsx` — hash router (`#/`, `#/t/<tool>`, `#/t/<tool>/badanie`, `#/admin`, `#/admin/t/<tool>`, `#/admin/kody`), password gate.
 - `src/lib/model.ts` — in-memory store (tools, versions, codes, examinations), formatting/validation (`parseNum`, `numError`).
-- `src/lib/engine.ts` — B3/6 calculation (same semantics as `pracownia/domain/scoring/calculate.ts`).
 - `src/lib/content.ts` — texts from the client specification.
 - `src/portal/*` — diagnostician flow and result (charts, table, description).
-- `src/admin/*` — tools list, builder (structure, field table, inspector, live preview, logic, cases, versions with restore), codes and examinations.
+- `src/admin/*` — tools list, builder (structure, field table, inspector, live preview, logic and tables, dictionary, report template, cases, versions with restore), codes and examinations. The builder reads the real definition (`defOf` in `model.ts`); a draft edits its own copy of the data.
 - `src/proto/*` — prototype-only bar and password gate (`Gate.tsx` stores only a SHA-256 hash).
 
 ## Commands

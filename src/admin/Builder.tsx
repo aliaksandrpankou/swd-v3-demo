@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react"
 import {
-  ArrowArcLeftIcon, ArrowLeftIcon, ArrowRightIcon, CheckCircleIcon, ClipboardTextIcon, ClockCounterClockwiseIcon, DesktopIcon, DeviceMobileIcon, DotsSixVerticalIcon,
+  ArrowArcLeftIcon, ArrowLeftIcon, CheckCircleIcon, ClipboardTextIcon, ClockCounterClockwiseIcon, DesktopIcon, DeviceMobileIcon, DotsSixVerticalIcon,
   DownloadSimpleIcon, EyeIcon, FileArrowUpIcon, InfoIcon, ListChecksIcon, PencilSimpleIcon, PlayIcon, PlusIcon, RocketLaunchIcon, SidebarSimpleIcon,
-  TrashIcon, WarningCircleIcon, WarningIcon, ArchiveIcon,
+  TrashIcon, WarningCircleIcon, WarningIcon, ArchiveIcon, BookOpenTextIcon,
 } from "@phosphor-icons/react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
@@ -33,9 +33,13 @@ import { SLUG_OF, type ToolData } from "@/lib/tool-data"
 import { caseMeta, runCaseRows, type CasesRun } from "@/lib/case-runs"
 import type { ReferenceCase } from "@/domain/cases"
 import { peekToolData, useToolData } from "@/lib/use-tool-data"
-import { B36, EXAMS, FRAMES, TABLES, TOOLS, activeVersion, bump, draftVersion, fmt, logEv, mkVersion, numError, nowHM, parseNum, plDate, slugify, todayISO, useStore, type Tool, type Version } from "@/lib/model"
+import { EXAMS, FRAMES, TOOLS, activeVersion, bump, defOf, draftVersion, fmt, logEv, mkVersion, numError, nowHM, parseNum, plDate, slugify, todayISO, useStore, type Tool, type Version } from "@/lib/model"
 import { ScalesChart } from "@/portal/Result"
 import { MetricField, Hint, Err } from "@/portal/fields"
+import { visible } from "@/portal/exam"
+import { DkcpRows, ObsRows, ScoreRows } from "@/portal/rows"
+import { answerStepsOf } from "@/domain/tool-definition"
+import { CalcChain, DictionaryTable, NormTables, RecommendationRules, ReportTemplate, groupRange } from "./data-views"
 import { th, testTool, dl } from "./Admin"
 import { cn } from "cn"
 
@@ -47,13 +51,19 @@ const ST: Record<string, string> = { Aktywna: "aktywna", Szkic: "szkic", Archiwa
 const T = () => TOOLS[BS.key]
 function editV(): Version { const t = T(); if (BS.ver) { const v = t.versions.find((x) => x.n === BS.ver); if (v) return v; BS.ver = null } return draftVersion(t) || activeVersion(t)! }
 const ro = () => editV().status !== "Szkic"
+/** The definition of the version shown: a draft's own copy (edited in place, so its preview, test examination
+ *  and cases see each change), the synced published one, or a prototype-made tool's `def`. */
+const D = (): any => defOf(T(), editV())
 const stepFields = (def: any, node: string): any[] | null => node === "met" ? def.metric.fields : /^st:(\d+)$/.test(node) ? def.form.steps[+node.slice(3)]?.fields ?? null : null
-function snap() { BS.hist.push(JSON.stringify(editV().def)); if (BS.hist.length > 60) BS.hist.shift() }
-function undo() { if (!BS.hist.length) return toast("Brak zmian do cofnięcia."); editV().def = JSON.parse(BS.hist.pop()!); bump(); toast("Cofnięto zmianę.") }
-const calcIds = (def: any) => { const s = new Set<string>(); (def.steps || []).forEach((x: any) => (x.fields || []).forEach((f: string) => s.add(f))); return s }
+function snap() { BS.hist.push(JSON.stringify(D())); if (BS.hist.length > 60) BS.hist.shift() }
+/** Restores the definition in place: an examination started on the draft holds the same object. */
+function undo() { if (!BS.hist.length) return toast("Brak zmian do cofnięcia."); const d = D(); for (const k of Object.keys(d)) delete d[k]; Object.assign(d, JSON.parse(BS.hist.pop()!)); bump(); toast("Cofnięto zmianę.") }
+const calcSteps = (def: any): any[] => def.calculation?.steps ?? []
+/** Form fields the calculation reads (`sum` fields, `weightedSum` terms). */
+const calcIds = (def: any) => { const s = new Set<string>(); for (const x of calcSteps(def)) { (x.fields || []).forEach((f: string) => s.add(f)); (x.terms || []).forEach((t: any) => s.add(t.field)) } return s }
 type Issue = { l: "e" | "w"; m: string; node: string; fi: number | null; where: string }
 function issues(): Issue[] {
-  const def = editV().def, out: Issue[] = [], all = [...def.metric.fields, ...def.form.steps.flatMap((s: any) => s.fields)], cnt: Record<string, number> = {}
+  const def = D(), out: Issue[] = [], all = [...def.metric.fields, ...def.form.steps.flatMap((s: any) => s.fields)], cnt: Record<string, number> = {}
   all.forEach((f: any) => (cnt[f.id] = (cnt[f.id] || 0) + 1))
   const where = (f: any): [string, number] => { if (def.metric.fields.includes(f)) return ["met", def.metric.fields.indexOf(f)]; const si = def.form.steps.findIndex((s: any) => s.fields.includes(f)); return ["st:" + si, def.form.steps[si].fields.indexOf(f)] }
   for (const f of all) {
@@ -65,7 +75,7 @@ function issues(): Issue[] {
     if (["singleChoice", "multiChoice", "select"].includes(f.kind) && (!f.options || f.options.filter((o: any) => o.label.trim()).length < 2)) w("e", "Pole wyboru wymaga co najmniej 2 odpowiedzi")
   }
   const used = calcIds(def), formIds = new Set(def.form.steps.flatMap((s: any) => s.fields.map((f: any) => f.id)))
-  if ((def.steps || []).length) {
+  if (calcSteps(def).length) {
     for (const id of used) if (!formIds.has(id)) out.push({ l: "e", m: `Obliczenia używają pola „${id}”, którego nie ma w formularzu`, node: "logic", fi: null, where: "Logika i normy" })
     for (const s of def.form.steps) for (const f of s.fields) if (f.kind === "number" && !used.has(f.id)) { const [node, fi] = where(f); out.push({ l: "w", m: `Pole „${f.id}” nie jest używane w obliczeniach`, node, fi, where: f.label }) }
   }
@@ -86,6 +96,7 @@ function viewVer(n: number | null) { const t = T(); BS.ver = n; BS.node = t.key 
 function newDraft() {
   const t = T(), a = activeVersion(t)!; if (draftVersion(t)) return
   const data = dataOf(a)
+  if (SLUG_OF[t.key] && !data) return toast("Dane narzędzia się wczytują — spróbuj za chwilę.")
   t.versions.push({ ...mkVersion(Math.max(...t.versions.map((v) => v.n)) + 1, "Szkic", a.def, plDate(todayISO())), ...(data ? { data: structuredClone(data) } : {}) })
   BS.ver = null; BS.hist = []; bump(); toast.success(`Utworzono szkic v${draftVersion(t)!.n}`, { description: `Kopia v${a.n}. Diagności nadal pracują na v${a.n}.` })
 }
@@ -98,7 +109,7 @@ function KV({ rows }: { rows: [ReactNode, ReactNode][] }) {
   return <div className="mt-1 grid grid-cols-[150px_1fr] border-t text-left text-xs">{rows.map(([a, b], i) => <div key={i} className="contents [&>div]:border-b [&>div]:py-2"><div className="pr-3 text-muted-foreground">{a}</div><div className="text-foreground">{b}</div></div>)}</div>
 }
 function publish() {
-  const t = T(), d = draftVersion(t)!, a = activeVersion(t), s = a ? diffSummary(a.def, d.def) : { add: [], del: [], ch: [] }
+  const t = T(), d = draftVersion(t)!, a = activeVersion(t), s = a ? diffSummary(defOf(t, a), defOf(t, d)) : { add: [], del: [], ch: [] }
   const run = runOf(d), blocked = !run?.passed
   confirm({ wide: true, icon: <RocketLaunchIcon />, title: `Opublikować v${d.n}?`, ok: `Opublikuj v${d.n}`, okDisabled: blocked, body: <>{blocked && run && <p className="mb-2 flex items-center gap-1.5 text-left text-destructive"><WarningCircleIcon weight="fill" />Nie wszystkie przypadki testowe są zgodne: publikacja jest zablokowana. Sprawdź „Przypadki testowe”.</p>}<KV rows={[
     [`Zmiany względem v${a?.n ?? "–"}`, <>{s.add.length} nowych pól{s.add.length ? <span className="font-mono"> ({s.add.join(", ")})</span> : ""} · {s.del.length} usuniętych · {s.ch.length} zmienionych</>],
@@ -145,6 +156,7 @@ export function Builder({ k }: { k: string }) {
     }
     window.addEventListener("keydown", on); return () => window.removeEventListener("keydown", on)
   }, [])
+  if (!D()) return <div className="grid flex-1 place-items-center text-sm text-muted-foreground" aria-live="polite"><span className="animate-pulse">Wczytywanie danych narzędzia…</span></div>
   const t = T(), v = editV(), a = activeVersion(t), list = issues(), e = list.filter((x) => x.l === "e").length, w = list.length - e
   const arch = v.status === "Archiwalna"
   return (
@@ -212,7 +224,7 @@ function IssuesButton({ list, e, w }: { list: Issue[]; e: number; w: number }) {
   )
 }
 function Tree({ list }: { list: Issue[] }) {
-  const def = editV().def
+  const def = D()
   const mark = (n: string) => list.some((x) => x.node === n && x.l === "e") ? <WarningCircleIcon weight="fill" className="size-3.5 text-destructive" /> : list.some((x) => x.node === n) ? <WarningIcon weight="fill" className="size-3.5 text-warning" /> : null
   const node = (id: string, label: ReactNode, ct?: number | null, kn?: string) => (
     <button key={id} onClick={() => { BS.node = id; BS.focus = 0; bump() }} className={cn("group flex w-full min-w-0 items-center gap-2 px-3 py-1.5 text-left text-xs text-foreground/75 transition-colors hover:bg-muted hover:text-foreground", BS.node === id && "bg-primary/10 font-semibold text-primary shadow-[inset_3px_0_0_var(--primary)] hover:bg-primary/10 hover:text-primary")}>
@@ -229,15 +241,15 @@ function Tree({ list }: { list: Issue[] }) {
       {node("met", "Dane metryczne i kod", def.metric.fields.length, "Ekran 1")}
       {def.form.steps.map((s: any, i: number) => node("st:" + i, s.title, s.fields.length, `Ekran ${i + 2}`))}
       {node("viz", "Wynik i raport", null, `Ekran ${def.form.steps.length + 2}`)}
-      <H>Wynik</H>{node("logic", "Logika i normy")}{node("cases", "Przypadki testowe", casesOf().length)}{node("msg", "Komunikaty walidacji")}
+      <H>Wynik</H>{node("logic", "Logika i normy")}{node("dict", "Słownik opisów", Object.keys(dataOf(editV())?.dictionary ?? {}).length || null)}{node("cases", "Przypadki testowe", casesOf().length)}{node("msg", "Komunikaty walidacji")}
       <H>Publikacja</H>{node("ver", "Wersje, status i kody", T().versions.length)}
       <p className="px-3 py-5 text-[10.5px] leading-relaxed text-muted-foreground/70">Skróty: <Kbd>[</Kbd> <Kbd>]</Kbd> panele · <Kbd>Ctrl</Kbd>+<Kbd>Z</Kbd> cofnij · <Kbd>Ctrl</Kbd>+<Kbd>B</Kbd> menu</p>
     </aside>
   )
 }
-function addStep() { if (ro()) return; snap(); const def = editV().def; def.form.steps.push({ id: "krok" + (def.form.steps.length + 1), title: "Nowy ekran", skippable: false, fields: [] }); BS.node = "st:" + (def.form.steps.length - 1); BS.focus = 0; bump() }
+function addStep() { if (ro()) return; snap(); const def = D(); def.form.steps.push({ id: "krok" + (def.form.steps.length + 1), title: "Nowy ekran", skippable: false, fields: [] }); BS.node = "st:" + (def.form.steps.length - 1); BS.focus = 0; bump() }
 function addField(at?: number) {
-  if (ro()) return; const fs = stepFields(editV().def, BS.node); if (!fs) return; snap()
+  if (ro()) return; const fs = stepFields(D(), BS.node); if (!fs) return; snap()
   const i = at ?? fs.length; let id = "pole_" + (fs.length + 1); while (fs.some((f) => f.id === id)) id += "_"
   fs.splice(i, 0, { id, kind: "number", label: "", required: true, min: 0, max: 10, step: 1 }); BS.focus = i; bump()
   setTimeout(() => (document.querySelector(`[data-fi="${i}"] [data-c="label"]`) as HTMLInputElement | null)?.focus(), 30)
@@ -249,15 +261,17 @@ function setKind(f: any, k: string) {
   else { delete f.options; delete f.min; delete f.max; delete f.step }
 }
 function Canvas({ list }: { list: Issue[] }) {
-  const def = editV().def, fs = stepFields(def, BS.node)
+  const def = D(), fs = stepFields(def, BS.node)
   if (fs) return <SectionView def={def} fs={fs} list={list} />
-  const V = ({ info: InfoView, viz: VizView, logic: LogicView, cases: CasesView, msg: MsgView, ver: VerView } as Record<string, (p: { def: any }) => ReactNode>)[BS.node] || InfoView
+  const V = ({ info: InfoView, viz: VizView, logic: LogicView, dict: DictView, cases: CasesView, msg: MsgView, ver: VerView } as Record<string, (p: { def: any }) => ReactNode>)[BS.node] || InfoView
   return <V def={def} />
 }
 
 /* ---------------- section table ---------------- */
 function SectionView({ def, fs, list }: { def: any; fs: any[]; list: Issue[] }) {
   const isMet = BS.node === "met", si = isMet ? -1 : +BS.node.slice(3), st = isMet ? null : def.form.steps[si], dis = ro()
+  // With the live preview open the table is narrow: Min / Max / Format / Zapis stay in "Właściwości".
+  const wide = !(BS.right && BS.tab === "preview")
   const [paste, setPaste] = useState(false), [drag, setDrag] = useState<number | null>(null)
   const commit = (f: any, c: string, val: any) => {
     snap()
@@ -281,11 +295,11 @@ function SectionView({ def, fs, list }: { def: any; fs: any[]; list: Issue[] }) 
         )}
       </CardHeader>
       <div className="overflow-x-auto">
-        <Table className="min-w-[880px]">
+        <Table className={wide ? "min-w-[880px]" : "min-w-[520px]"}>
           <TableHeader><TableRow className="bg-muted/40 hover:bg-muted/40">
             <TableHead className="w-12" /><TableHead className={th}>Etykieta · ID pola (kolumna w bazie)</TableHead><TableHead className={cn(th, "w-40")}>Typ</TableHead>
-            <TableHead className={cn(th, "w-16 text-right")}>Min</TableHead><TableHead className={cn(th, "w-16 text-right")}>Max</TableHead><TableHead className={cn(th, "w-40")}>Format</TableHead>
-            <TableHead className={cn(th, "w-24")}>Wiek</TableHead><TableHead className={cn(th, "w-12 text-center")}>Wym.</TableHead><TableHead className={cn(th, "w-32")}>Zapis</TableHead><TableHead className="w-16" />
+            {wide && <><TableHead className={cn(th, "w-16 text-right")}>Min</TableHead><TableHead className={cn(th, "w-16 text-right")}>Max</TableHead><TableHead className={cn(th, "w-40")}>Format</TableHead></>}
+            <TableHead className={cn(th, "w-24")}>Wiek</TableHead><TableHead className={cn(th, "w-12 text-center")}>Wym.</TableHead>{wide && <TableHead className={cn(th, "w-32")}>Zapis</TableHead>}<TableHead className="w-16" />
           </TableRow></TableHeader>
           <TableBody>
             {fs.map((f, fi) => {
@@ -296,20 +310,24 @@ function SectionView({ def, fs, list }: { def: any; fs: any[]; list: Issue[] }) 
                   onClick={() => { if (BS.focus !== fi) { BS.focus = fi; bump() } }}
                   className={cn("group/r cursor-default", foc && "bg-primary/5 shadow-[inset_3px_0_0_var(--primary)] hover:bg-primary/5", bad && "shadow-[inset_3px_0_0_var(--destructive)]", drag === fi && "opacity-40")}>
                   <TableCell className="text-[11px] text-muted-foreground"><span className="flex items-center gap-1"><DotsSixVerticalIcon className={cn("size-4 cursor-grab opacity-30 group-hover/r:opacity-100", dis && "invisible")} />{fi + 1}</span></TableCell>
-                  <TableCell className="py-1">
+                  <TableCell className="py-1 whitespace-normal [&>input]:block">
                     <Input data-c="label" aria-label="Etykieta" defaultValue={f.label} key={"l" + f.label} disabled={dis} className={cn(cell, "text-xs font-medium")} onBlur={(e) => e.target.value !== f.label && commit(f, "label", e.target.value)}
                       onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); (e.target as HTMLInputElement).blur(); if (fi === fs.length - 1) addField(fs.length); else { BS.focus = fi + 1; bump(); setTimeout(() => (document.querySelector(`[data-fi="${fi + 1}"] [data-c="label"]`) as HTMLInputElement | null)?.focus(), 20) } } }} />
                     <Input aria-label="ID pola" defaultValue={f.id} key={"i" + f.id} disabled={dis} className={cn(cell, "h-5 text-[10.5px] text-muted-foreground")} onBlur={(e) => e.target.value !== f.id && commit(f, "id", e.target.value)} />
+                    {(f.showWhen || (!wide && f.doNotStore)) && <span className="flex flex-wrap gap-1 px-1.5 pt-0.5">
+                      {f.showWhen && <Badge variant="outline" className="text-muted-foreground">gdy {f.showWhen.field} = {f.showWhen.equals}</Badge>}
+                      {!wide && f.doNotStore && <Badge variant="outline" className="text-muted-foreground">tylko raport</Badge>}
+                    </span>}
                   </TableCell>
                   <TableCell><Sel label="Typ" className={cn("h-7", dis && "border-transparent")} disabled={dis} value={f.kind} items={Object.entries(TYPES).map(([k, v]) => [k, v[0]])} onChange={(v) => commit(f, "kind", v)} /></TableCell>
-                  {isN ? <>
-                    <TableCell><Input aria-label="Min" defaultValue={fmt(f.min)} key={"mn" + f.min} disabled={dis} className={cn(cell, "text-right")} onBlur={(e) => e.target.value !== fmt(f.min) && commit(f, "min", e.target.value)} /></TableCell>
-                    <TableCell><Input aria-label="Max" defaultValue={fmt(f.max)} key={"mx" + f.max} disabled={dis} className={cn(cell, "text-right")} onBlur={(e) => e.target.value !== fmt(f.max) && commit(f, "max", e.target.value)} /></TableCell>
-                    <TableCell><Sel label="Format" className={cn("h-7", dis && "border-transparent")} disabled={dis} value={String(f.step || 1)} items={FORMATS} onChange={(v) => commit(f, "step", v)} /></TableCell>
+                  {!wide ? null : isN ? <>
+                    <TableCell><Input aria-label="Min" defaultValue={fmt(f.min)} key={"mn" + f.min} disabled={dis} className={cn(cell, "w-14 text-right")} onBlur={(e) => e.target.value !== fmt(f.min) && commit(f, "min", e.target.value)} /></TableCell>
+                    <TableCell><Input aria-label="Max" defaultValue={fmt(f.max)} key={"mx" + f.max} disabled={dis} className={cn(cell, "w-14 text-right")} onBlur={(e) => e.target.value !== fmt(f.max) && commit(f, "max", e.target.value)} /></TableCell>
+                    <TableCell><Sel label="Format" className={cn("h-7", dis && "border-transparent")} disabled={dis} value={String(f.step || 1)} items={formats(f)} onChange={(v) => commit(f, "step", v)} /></TableCell>
                   </> : <TableCell colSpan={3} className="max-w-0 truncate text-[11px] text-muted-foreground">{f.options ? f.options.map((o: any) => o.label).join(" · ") : f.kind === "date" ? "data" : "tekst"}</TableCell>}
-                  <TableCell>{f.activeWhen ? <Badge className="bg-chart-3/10 text-chart-3">{ageSel(f)}</Badge> : <Badge variant="outline" className="text-muted-foreground">wszystkie</Badge>}</TableCell>
+                  <TableCell>{f.activeWhen ? <Badge className="bg-chart-3/10 text-chart-3">{ageSel(def, f)}</Badge> : <Badge variant="outline" className="text-muted-foreground">wszystkie</Badge>}</TableCell>
                   <TableCell className="text-center"><Checkbox aria-label="Wymagane" checked={f.required !== false} disabled={dis} onCheckedChange={(c) => commit(f, "required", !!c)} /></TableCell>
-                  <TableCell><Sel label="Zapis" className={cn("h-7", dis && "border-transparent")} disabled={dis} value={f.doNotStore ? "1" : "0"} items={[["0", "w bazie"], ["1", "tylko raport"]]} onChange={(v) => commit(f, "doNotStore", v)} /></TableCell>
+                  {wide && <TableCell><Sel label="Zapis" className={cn("h-7", dis && "border-transparent")} disabled={dis} value={f.doNotStore ? "1" : "0"} items={[["0", "w bazie"], ["1", "tylko raport"]]} onChange={(v) => commit(f, "doNotStore", v)} /></TableCell>}
                   <TableCell className="text-right">
                     <span className="flex items-center justify-end gap-1">
                       {er.length > 0 && <Tooltip><TooltipTrigger render={<span />}>{bad ? <WarningCircleIcon weight="fill" className="size-4 text-destructive" /> : <WarningIcon weight="fill" className="size-4 text-warning" />}</TooltipTrigger><TooltipContent>{er.map((x) => x.m).join(" · ")}</TooltipContent></Tooltip>}
@@ -319,7 +337,7 @@ function SectionView({ def, fs, list }: { def: any; fs: any[]; list: Issue[] }) 
                 </TableRow>
               )
             })}
-            {!fs.length && <TableRow><TableCell colSpan={10} className="py-10 text-center"><b className="text-sm">Ekran nie ma jeszcze pól</b><p className="mb-3 text-muted-foreground">Dodaj pola pojedynczo albo wklej całą listę z arkusza lub z Excela.</p><Button size="sm" onClick={() => setPaste(true)}><ClipboardTextIcon data-icon="inline-start" />Wklej listę</Button></TableCell></TableRow>}
+            {!fs.length && <TableRow><TableCell colSpan={wide ? 10 : 6} className="py-10 text-center"><b className="text-sm">Ekran nie ma jeszcze pól</b><p className="mb-3 text-muted-foreground">Dodaj pola pojedynczo albo wklej całą listę z arkusza lub z Excela.</p><Button size="sm" onClick={() => setPaste(true)}><ClipboardTextIcon data-icon="inline-start" />Wklej listę</Button></TableCell></TableRow>}
           </TableBody>
         </Table>
       </div>
@@ -328,7 +346,15 @@ function SectionView({ def, fs, list }: { def: any; fs: any[]; list: Issue[] }) 
     </Card>
   )
 }
-const ageSel = (f: any) => !f.activeWhen ? "wszystkie" : f.activeWhen.ageGroup.includes("g36-38") ? "3;0–4;11" : "5;0–6;11"
+const ageSel = (def: any, f: any) => !f.activeWhen ? "wszystkie" : groupRange(def, f.activeWhen.ageGroup)
+/** The age-group sets the definition's fields use (B3/6: 3;0–4;11 and 5;0–6;11), by their from–to text. */
+function ageSets(def: any): Map<string, string[]> {
+  const out = new Map<string, string[]>()
+  for (const f of [...def.metric.fields, ...def.form.steps.flatMap((s: any) => s.fields)]) if (f.activeWhen) out.set(groupRange(def, f.activeWhen.ageGroup), f.activeWhen.ageGroup)
+  return out
+}
+/** The number formats offered, with the field's own step when it is another one. */
+const formats = (f: any): [string, string][] => FORMATS.some(([v]) => +v === (f.step || 1)) ? FORMATS : [...FORMATS, [String(f.step), `Co ${fmt(f.step)}`]]
 function parseLines(txt: string) {
   return txt.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
     let label: string, min: number | null = null, max: number | null = null, step = 1
@@ -377,7 +403,7 @@ function RightPanel({ rerender }: { rerender: () => void }) {
 }
 function H4({ children }: { children: ReactNode }) { return <h4 className="mt-5 mb-2 flex items-center gap-2 text-[10px] font-semibold tracking-widest text-muted-foreground/80 uppercase first:mt-0 after:h-px after:flex-1 after:bg-border">{children}</h4> }
 function Inspector() {
-  const def = editV().def, fs = stepFields(def, BS.node)
+  const def = D(), fs = stepFields(def, BS.node)
   if (!fs) return <p className="p-4 text-xs text-muted-foreground">Wybierz ekran w strukturze, a potem pole w tabeli.</p>
   const f = fs[BS.focus]; if (!f) return <p className="p-4 text-xs text-muted-foreground">Ekran nie ma pól.</p>
   const dis = ro(), used = calcIds(def).has(f.id), isN = f.kind === "number", isC = ["singleChoice", "multiChoice", "select"].includes(f.kind)
@@ -399,7 +425,7 @@ function Inspector() {
       <H4>Identyfikacja</H4>
       <Field className="gap-1.5"><FieldLabel htmlFor="i-label">Etykieta dla diagnosty</FieldLabel><Input id="i-label" defaultValue={f.label} disabled={dis} onBlur={(e) => e.target.value !== f.label && set("label", e.target.value)} /></Field>
       <Field className="mt-3 gap-1.5"><FieldLabel htmlFor="i-id">ID pola (kolumna w bazie i eksporcie)</FieldLabel><Input id="i-id" defaultValue={f.id} disabled={dis} className="font-mono" onBlur={(e) => e.target.value !== f.id && set("id", e.target.value.trim())} />
-        {(def.steps || []).length > 0 && <FieldDescription className={cn("flex items-center gap-1", used ? "text-success" : "text-warning")}>{used ? <CheckCircleIcon weight="fill" /> : <WarningIcon weight="fill" />}{used ? "używane w obliczeniach" : "nieużywane w obliczeniach"}</FieldDescription>}
+        {calcSteps(def).length > 0 && <FieldDescription className={cn("flex items-center gap-1", used ? "text-success" : "text-warning")}>{used ? <CheckCircleIcon weight="fill" /> : <WarningIcon weight="fill" />}{used ? "używane w obliczeniach" : "nieużywane w obliczeniach"}</FieldDescription>}
         {!dis && <Hint>Zmiana ID w nowej wersji = nowa kolumna w eksporcie, stare dane zostają.</Hint>}
       </Field>
       {isN && <>
@@ -408,7 +434,7 @@ function Inspector() {
           <Field className="gap-1.5"><FieldLabel htmlFor="i-min">Min</FieldLabel><Input id="i-min" defaultValue={fmt(f.min)} disabled={dis} className="font-mono" onBlur={(e) => set("min", e.target.value)} /></Field>
           <Field className="gap-1.5"><FieldLabel htmlFor="i-max">Max</FieldLabel><Input id="i-max" defaultValue={fmt(f.max)} disabled={dis} className="font-mono" onBlur={(e) => set("max", e.target.value)} /></Field>
         </div>
-        <Field className="mt-3 gap-1.5"><FieldLabel>Format</FieldLabel><Sel label="Format" disabled={dis} size="default" value={String(f.step || 1)} items={FORMATS} onChange={(v) => set("step", v)} />
+        <Field className="mt-3 gap-1.5"><FieldLabel>Format</FieldLabel><Sel label="Format" disabled={dis} size="default" value={String(f.step || 1)} items={formats(f)} onChange={(v) => set("step", v)} />
           <Hint>Wartości ujemne są dozwolone, gdy min &lt; 0. Każdy znak minus (-, −, –) i przecinek dziesiętny są akceptowane.</Hint></Field>
       </>}
       {isC && <>
@@ -426,11 +452,11 @@ function Inspector() {
       </>}
       <H4>Widoczność i zapis</H4>
       <Label className="gap-2 font-normal"><Switch size="sm" checked={f.required !== false} disabled={dis} onCheckedChange={(c) => set("required", c)} />Pole wymagane</Label>
-      {def.ageGroups.length > 1 && BS.node !== "met" && <Field className="mt-3 gap-1.5"><FieldLabel>Dotyczy grup wiekowych</FieldLabel>
-        <ToggleGroup value={[ageSel(f)]} onValueChange={(v) => { const g = v[0]; if (!g || dis) return; snap(); const ids = B36.ageGroups.map((x: any) => x.id); if (g === "wszystkie") delete f.activeWhen; else f.activeWhen = { ageGroup: g.startsWith("3") ? ids.slice(0, 6) : ids.slice(6) }; bump() }} variant="outline" size="sm" disabled={dis}>
-          {["wszystkie", "3;0–4;11", "5;0–6;11"].map((g) => <ToggleGroupItem key={g} value={g} className="px-2 data-pressed:bg-chart-3/10 data-pressed:text-chart-3">{g}</ToggleGroupItem>)}
+      {ageSets(def).size > 0 && BS.node !== "met" && <Field className="mt-3 gap-1.5"><FieldLabel>Dotyczy grup wiekowych</FieldLabel>
+        <ToggleGroup value={[ageSel(def, f)]} onValueChange={(v) => { const g = v[0], ids = ageSets(def).get(g); if (!g || dis) return; snap(); if (!ids) delete f.activeWhen; else f.activeWhen = { ageGroup: [...ids] }; bump() }} variant="outline" size="sm" disabled={dis}>
+          {["wszystkie", ...ageSets(def).keys()].map((g) => <ToggleGroupItem key={g} value={g} className="px-2 data-pressed:bg-chart-3/10 data-pressed:text-chart-3">{g}</ToggleGroupItem>)}
         </ToggleGroup></Field>}
-      {f.showWhen && <p className="mt-2 text-muted-foreground">Pokazywane, gdy „{f.showWhen.field}” = „{f.showWhen.equals}”.</p>}
+      {f.showWhen && <p className="mt-2 text-muted-foreground">Pokazywane, gdy „{def.metric.fields.find((x: any) => x.id === f.showWhen.field)?.label ?? f.showWhen.field}” = „{def.metric.fields.find((x: any) => x.id === f.showWhen.field)?.options?.find((o: any) => o.value === f.showWhen.equals)?.label ?? f.showWhen.equals}”.</p>}
       <Field className="mt-3 gap-1.5"><FieldLabel>Zapis danych</FieldLabel><Sel label="Zapis" size="default" disabled={dis} value={f.doNotStore ? "1" : "0"} items={[["0", "Zapisywane w bazie (eksport)"], ["1", "Tylko do wydruku raportu (RODO)"]]} onChange={(v) => set("doNotStore", v)} /></Field>
       <H4>Podpowiedź i komunikat</H4>
       <Field className="gap-1.5"><FieldLabel htmlFor="i-hint">Podpowiedź pod polem (opcjonalnie)</FieldLabel><Input id="i-hint" defaultValue={f.hint || ""} disabled={dis} placeholder="np. Wpisz liczbę punktów z arkusza" onBlur={(e) => e.target.value !== (f.hint || "") && set("hint", e.target.value)} /></Field>
@@ -439,33 +465,29 @@ function Inspector() {
   )
 }
 function Preview({ rerender }: { rerender: () => void }) {
-  const def = editV().def, fs = stepFields(def, BS.node), isB = BS.key === "b36"
+  const def = D(), fs = stepFields(def, BS.node), groups: any[] = def.ageGroups
+  const group = groups.some((g) => g.id === BS.group) ? BS.group : groups[0].id
   const [vals, setVals] = useState<Record<string, any>>({}), [errs, setErrs] = useState<Record<string, string>>({})
+  const set = (id: string, v: any) => setVals((x) => ({ ...x, [id]: v })), onError = (id: string, m: string) => setErrs((x) => ({ ...x, [id]: m }))
+  const hl = fs?.[BS.focus]?.id
   let body: ReactNode
   if (BS.node === "met") body = <>
     <h3 className="mb-3 text-sm font-bold">Dane metryczne</h3>
     {(FRAMES[BS.key] || []).map((fr, i) => <Card key={i} className="mb-3 gap-3"><CardHeader className="flex items-center gap-2"><span className="bg-muted px-1.5 font-mono text-[11px] text-muted-foreground">Ramka {i + 1}</span><CardTitle className="text-sm font-bold">{fr.title}</CardTitle></CardHeader>
-      <CardContent className="grid gap-4">{fr.fields.map((id) => def.metric.fields.find((x: any) => x.id === id)).filter(Boolean).map((f: any) => <div key={f.id} className={cn(def.metric.fields.indexOf(f) === BS.focus && "-mx-2 bg-primary/5 px-2 py-1 shadow-[inset_3px_0_0_var(--primary)]")}><MetricField f={f} vals={vals} onChange={(id, v) => setVals({ ...vals, [id]: v })} /></div>)}</CardContent></Card>)}
+      <CardContent className="grid gap-4">{fr.fields.map((id) => def.metric.fields.find((x: any) => x.id === id)).filter((f: any) => f && visible(f, vals)).map((f: any) => <div key={f.id} className={cn(f.id === hl && "-mx-2 bg-primary/5 px-2 py-1 shadow-[inset_3px_0_0_var(--primary)]")}><MetricField f={f} vals={vals} onChange={set} /></div>)}</CardContent></Card>)}
   </>
   else if (fs) {
-    const si = +BS.node.slice(3), st = def.form.steps[si], act = isB ? fs.filter((f) => !f.activeWhen || f.activeWhen.ageGroup.includes(BS.group)) : fs
+    // The screen as the portal builds it for the chosen age group (domain answerStepsOf), drawn by the portal's rows.
+    const st = def.form.steps[+BS.node.slice(3)], items = answerStepsOf(def, group).find((x) => x.id === st.id)?.items ?? []
+    const off = fs.filter((f) => f.activeWhen && !f.activeWhen.ageGroup.includes(group)), notShown = fs.filter((f) => !["number", "singleChoice", "multiChoice"].includes(f.kind))
     body = <>
       <h3 className="mb-2 text-sm font-bold">{st.title}</h3>
-      <Card className="gap-0 py-0">{act.map((f, i) => {
-        const hl = fs.indexOf(f) === BS.focus
-        return (
-          <div key={f.id} className={cn("grid gap-2 px-3 py-2 text-[13px]", i && "border-t", f.kind === "number" ? "grid-cols-[34px_1fr_auto]" : "grid-cols-1 sm:grid-cols-[150px_1fr]", hl && "bg-primary/5 shadow-[inset_3px_0_0_var(--primary)]")}>
-            {f.kind === "number" ? <>
-              <span className="pt-2 font-mono text-[11px] text-muted-foreground">{f.label.split(".")[0]}</span>
-              <div className="pt-1.5">{f.label.replace(/^\w+\.\s*/, "")}<Err>{errs[f.id]}</Err></div>
-              <div className="text-right"><Input inputMode="decimal" aria-label={f.label} value={vals[f.id] ?? ""} aria-invalid={!!errs[f.id] || undefined} onChange={(e) => setVals({ ...vals, [f.id]: e.target.value })} onBlur={(e) => setErrs({ ...errs, [f.id]: numError(f, e.target.value) })} className="h-8 w-24 text-right font-mono text-sm md:text-sm" /><div className="mt-0.5 font-mono text-[10.5px] text-muted-foreground">{fmt(f.min)}–{fmt(f.max)}</div></div>
-            </> : <>
-              <span className="pt-1.5 font-semibold">{f.label}</span>
-              <MetricFieldInline f={f} vals={vals} set={(v) => setVals({ ...vals, [f.id]: v })} />
-            </>}
-          </div>
-        )
-      })}</Card>
+      {off.length > 0 && <p className="mb-2 text-[11px] text-muted-foreground">Ukryte w tej grupie wiekowej: {off.map((f) => f.label.split(".")[0]).join(", ")}</p>}
+      {!items.length ? <p className="text-xs text-muted-foreground">Ten ekran nie ma pól w tej grupie wiekowej.</p>
+        : BS.key !== "dkcp" && items.every((x) => x.kind === "single") ? <ObsRows items={items} values={vals} onChange={set} highlight={hl} />
+        : BS.key !== "dkcp" && items.every((x) => x.kind === "number") ? <ScoreRows items={items} values={vals} errs={errs} onChange={set} onError={onError} highlight={hl} />
+        : <DkcpRows items={items} values={vals} errs={errs} missing={new Set()} onChange={set} onError={onError} highlight={hl} />}
+      {notShown.length > 0 && <p className="mt-2 text-[11px] text-muted-foreground">Pola tekstowe i daty należą do danych metrycznych (Ekran 1): {notShown.map((f) => f.label || f.id).join(", ")}</p>}
     </>
   } else body = <p className="text-xs text-muted-foreground">Podgląd pokazuje wybrany ekran badania. Wybierz ekran w strukturze.</p>
   return (
@@ -474,7 +496,7 @@ function Preview({ rerender }: { rerender: () => void }) {
         <ToggleGroup value={[BS.dev]} onValueChange={(v) => { if (v[0]) { BS.dev = v[0]; rerender() } }} variant="outline" size="sm" className="bg-background">
           <ToggleGroupItem value="desk" aria-label="Desktop"><DesktopIcon /></ToggleGroupItem><ToggleGroupItem value="mob" aria-label="Telefon 375 px"><DeviceMobileIcon /></ToggleGroupItem>
         </ToggleGroup>
-        {isB && <Sel label="Grupa wiekowa" className="h-7 w-44 bg-background" value={BS.group} items={B36.ageGroups.map((g: any) => [g.id, `wiek ${g.from}–${g.to}`])} onChange={(v) => { BS.group = v; rerender() }} />}
+        {groups.length > 1 && <Sel label="Grupa wiekowa" className="h-7 w-44 bg-background" value={group} items={groups.map((g: any) => [g.id, `wiek ${g.from}–${g.to}`])} onChange={(v) => { BS.group = v; rerender() }} />}
         <span className="flex items-center gap-1 text-[10.5px] text-muted-foreground"><InfoIcon />wpisz wartość, aby sprawdzić walidację</span>
       </div>
       <div className="flex justify-center bg-page p-4">
@@ -482,9 +504,6 @@ function Preview({ rerender }: { rerender: () => void }) {
       </div>
     </>
   )
-}
-function MetricFieldInline({ f, vals, set }: { f: any; vals: Record<string, any>; set: (v: any) => void }) {
-  return <MetricField f={{ ...f, label: "" , hint: undefined }} vals={vals} onChange={(_, v) => set(v)} />
 }
 
 /* ---------------- other canvas views ---------------- */
@@ -513,34 +532,31 @@ function InfoView() {
   )
 }
 function LogicView({ def }: { def: any }) {
-  const t = T(), [, re] = useState(0)
-  if (!(def.steps || []).length) return (
-    <Section eyebrow="Wynik" title="Logika i normy" desc={BS.key === "dkcp" ? "DKCP nie liczy STEN: raport powstaje ze słownika i Tabeli B (wynik B → klasa)." : "Brak logiki. Wgraj plik logiki i tabele norm."} action={<><Button variant="outline" size="sm"><DownloadSimpleIcon data-icon="inline-start" />Pobierz plik logiki</Button><Button variant="outline" size="sm" disabled={ro()}><FileArrowUpIcon data-icon="inline-start" />Wgraj nową wersję</Button></>}>
-      <Table><TableHeader><TableRow><TableHead className={th}>Plik</TableHead><TableHead className={th}>Zawartość</TableHead><TableHead /></TableRow></TableHeader><TableBody>
-        <TableRow><TableCell>tabela-B.xlsx</TableCell><TableCell className="whitespace-normal">B 0–150 → 19 przedziałów → fraza o klasie</TableCell><TableCell className="text-right"><Button size="xs" variant="outline"><DownloadSimpleIcon />Pobierz</Button></TableCell></TableRow>
-        <TableRow><TableCell>slownik-DKCP.xlsx</TableCell><TableCell className="whitespace-normal">teksty A–W, wersje: dziewczynka / chłopiec</TableCell><TableCell className="text-right"><Button size="xs" variant="outline"><DownloadSimpleIcon />Pobierz</Button></TableCell></TableRow>
-      </TableBody></Table>
+  const t = T(), v = editV(), data = dataOf(v), [, re] = useState(0)
+  const file = (x: Version) => `logika-${SLUG_OF[t.key] ?? t.key}-v${x.n}.json`
+  const logic = (x: Version) => JSON.stringify((defOf(t, x) as any)?.calculation ?? {}, null, 2)
+  return (<>
+    <Section eyebrow="Wynik" title="Logika i normy" desc="Logika to dane: kroki obliczeń z opisu narzędzia i tabele Pracowni. Bez edytora formuł — plik można pobrać, poprawić u siebie i wgrać jako nową wersję."
+      action={<><Button variant="outline" size="sm" onClick={() => dl(file(v), logic(v))}><DownloadSimpleIcon data-icon="inline-start" />Pobierz plik logiki</Button><Button variant="outline" size="sm" disabled={ro()} onClick={() => toast.info("Wgrano nową wersję logiki (prototyp)", { description: "Uruchom porównanie wyników." })}><FileArrowUpIcon data-icon="inline-start" />Wgraj nową wersję</Button></>}>
+      <CalcChain def={def} />
+    </Section>
+    <Section eyebrow="Dane Pracowni" title="Tabele" desc="Kliknij tabelę, aby zobaczyć jej pierwsze wiersze w wybranej grupie. Całą tabelę pobierzesz jako CSV (Excel).">
+      {data ? <NormTables def={def} data={data} version={v.n} /> : <p className="text-xs text-muted-foreground">{SLUG_OF[t.key] ? "Dane narzędzia się wczytują…" : "Brak tabel. Wgraj plik logiki i tabele norm."}</p>}
+    </Section>
+    {data && activeVersion(t) && <Section eyebrow="Historia" title="Wersje logiki" action={<Button size="sm" variant="outline" onClick={() => { const da = dataOf(activeVersion(t)!), db = dataOf(editV()); if (!da || !db) return; const diff = da.cases.filter((c) => JSON.stringify(caseResult(da, c, todayISO())) !== JSON.stringify(caseResult(db, c, todayISO()))).map((c) => c.id); BS.cmpRun = { same: casesOf().length - diff.length, diff }; re((x) => x + 1) }}>Porównaj wyniki: v{activeVersion(t)!.n} ↔ v{v.n}</Button>}>
+      <Table><TableHeader><TableRow><TableHead className={th}>Wersja</TableHead><TableHead className={th}>Wgrano</TableHead><TableHead className={th}>Status</TableHead><TableHead /></TableRow></TableHeader>
+        <TableBody>{t.versions.map((x) => <TableRow key={x.n}><TableCell>logika v{x.n}</TableCell><TableCell>{x.date}</TableCell><TableCell><VerBadge s={x.status} /></TableCell><TableCell className="text-right"><Button size="xs" variant="outline" onClick={() => dl(file(x), logic(x))}><DownloadSimpleIcon />Pobierz</Button></TableCell></TableRow>)}</TableBody></Table>
+      {BS.cmpRun && <p className={cn("mt-3 flex items-center gap-1.5 text-xs animate-in fade-in-0", BS.cmpRun.diff.length ? "text-warning" : "text-success")}>{BS.cmpRun.diff.length ? <WarningIcon weight="fill" /> : <CheckCircleIcon weight="fill" />}Porównanie na {casesOf().length} przypadkach: <b>{BS.cmpRun.same}/{casesOf().length} identycznych</b>{BS.cmpRun.diff.length > 0 && ` · różnice: ${BS.cmpRun.diff.join(", ")}`}</p>}
+    </Section>}
+  </>)
+}
+function DictView() {
+  const v = editV(), data = dataOf(v)
+  return (
+    <Section eyebrow="Wynik" title="Słownik opisów" desc="Teksty raportu ze słownika Pracowni: klucz wybiera tekst, wersja zależy od płci osoby badanej. Tylko do odczytu — poprawiony słownik wgrywa się jako plik CSV w nowej wersji.">
+      {data ? <DictionaryTable data={data} version={v.n} /> : <p className="text-xs text-muted-foreground"><BookOpenTextIcon className="mr-1 inline" />{SLUG_OF[T().key] ? "Dane narzędzia się wczytują…" : "To narzędzie nie ma jeszcze słownika."}</p>}
     </Section>
   )
-  const kinds: Record<string, string> = { T: "Normy testów (Ws → STEN)", Z: "Normy skal (suma STEN → STEN)", O: "Normy obszarów (suma STEN → STEN)" }
-  const flow: [string, string, string][] = [["Wyniki surowe", "25 testów, 10 grup wiekowych", "var(--chart-5)"], ["STEN testów", "N_T · T1–T24, T7a/T7b", "var(--chart-1)"], ["Skale", "sumy STEN → N_Z · 13 skal", "var(--chart-2)"], ["Obszary", "sumy → N_O · 4 obszary", "var(--chart-3)"], ["Przedziały ufności", "N_PU · 90% i 95%", "var(--chart-4)"]]
-  return (<>
-    <Section eyebrow="Wynik" title="Logika i normy" desc="Logika to dane (opis kroków obliczeń + tabele norm Pracowni). Bez edytora formuł — plik można pobrać, poprawić u siebie i wgrać jako nową wersję."
-      action={<><Button variant="outline" size="sm" onClick={() => dl(`logika-b36-v${editV().n}.json`, JSON.stringify({ ageGroups: def.ageGroups, steps: def.steps, indicators: def.indicators }, null, 2))}><DownloadSimpleIcon data-icon="inline-start" />Pobierz plik logiki</Button><Button variant="outline" size="sm" disabled={ro()} onClick={() => toast.info("Wgrano nową wersję logiki (prototyp)", { description: "Uruchom porównanie wyników." })}><FileArrowUpIcon data-icon="inline-start" />Wgraj nową wersję</Button></>}>
-      <div className="flex flex-wrap items-stretch gap-2">{flow.map(([a, b, c], i) => <div key={a} className="contents"><div className="min-w-36 flex-1 border border-t-[3px] bg-background px-3 py-2.5" style={{ borderTopColor: c }}><b className="text-xs">{a}</b><div className="text-[11px] text-muted-foreground">{b}</div></div>{i < flow.length - 1 && <ArrowRightIcon className="self-center text-muted-foreground" />}</div>)}</div>
-    </Section>
-    <Section eyebrow="Historia" title="Wersje logiki" action={<Button size="sm" variant="outline" onClick={() => { const da = dataOf(activeVersion(t)!), db = dataOf(editV()); if (!da || !db) return; const diff = da.cases.filter((c) => JSON.stringify(caseResult(da, c, todayISO())) !== JSON.stringify(caseResult(db, c, todayISO()))).map((c) => c.id); BS.cmpRun = { same: casesOf().length - diff.length, diff }; re((v) => v + 1) }}>Porównaj wyniki: v{activeVersion(t)!.n} ↔ v{editV().n}</Button>}>
-      <Table><TableHeader><TableRow><TableHead className={th}>Wersja</TableHead><TableHead className={th}>Wgrano</TableHead><TableHead className={th}>Status</TableHead><TableHead /></TableRow></TableHeader>
-        <TableBody>{t.versions.map((v) => <TableRow key={v.n}><TableCell>logika v{v.n}</TableCell><TableCell>{v.date}</TableCell><TableCell><VerBadge s={v.status} /></TableCell><TableCell className="text-right"><Button size="xs" variant="outline" onClick={() => dl(`logika-b36-v${v.n}.json`, "{}")}><DownloadSimpleIcon />Pobierz</Button></TableCell></TableRow>)}</TableBody></Table>
-      {BS.cmpRun && <p className={cn("mt-3 flex items-center gap-1.5 text-xs animate-in fade-in-0", BS.cmpRun.diff.length ? "text-warning" : "text-success")}>{BS.cmpRun.diff.length ? <WarningIcon weight="fill" /> : <CheckCircleIcon weight="fill" />}Porównanie na {casesOf().length} przypadkach: <b>{BS.cmpRun.same}/{casesOf().length} identycznych</b>{BS.cmpRun.diff.length > 0 && ` · różnice: ${BS.cmpRun.diff.join(", ")}`}</p>}
-    </Section>
-    <Section eyebrow="Dane Pracowni" title="Tabele norm">
-      <Table><TableHeader><TableRow><TableHead className={th}>Tabela</TableHead><TableHead className={th}>Rodzaj</TableHead><TableHead className={cn(th, "text-right")}>Grup wiekowych</TableHead><TableHead /></TableRow></TableHeader>
-        <TableBody>{Object.entries(TABLES.norm).map(([k, v]: any) => <TableRow key={k}><TableCell className="font-semibold">{k}</TableCell><TableCell>{kinds[k[0]]}</TableCell><TableCell className="text-right">{Object.keys(v.g).length}</TableCell><TableCell className="text-right"><Button size="xs" variant="ghost" onClick={() => dl(k + ".json", JSON.stringify(v, null, 1))}><DownloadSimpleIcon />Pobierz</Button></TableCell></TableRow>)}
-          <TableRow><TableCell className="font-semibold">N_PU</TableCell><TableCell>Przedziały ufności 90% / 95%</TableCell><TableCell className="text-right">10</TableCell><TableCell className="text-right"><Button size="xs" variant="ghost" onClick={() => dl("N_PU.json", JSON.stringify(TABLES.pu, null, 1))}><DownloadSimpleIcon />Pobierz</Button></TableCell></TableRow>
-        </TableBody></Table>
-    </Section>
-  </>)
 }
 function CasesView() {
   const [, re] = useState(0)
@@ -574,7 +590,7 @@ function VizView({ def }: { def: any }) {
   const data = isB ? peekToolData("b3-6") : null, c07 = data?.cases.find((c) => c.id === "b36-07")
   if (data && c07) { const r: any = caseResult(data, c07, todayISO())
     if (r.ok) chart = <div className="mt-4"><div className="overflow-x-auto ring-1 ring-border"><ScalesChart r={r} /></div><p className="mt-1.5 text-[11px] text-muted-foreground">Podgląd na danych przykładu b36-07. Kolory obszarów = <code>--chart-1..4</code> z motywu.</p></div> }
-  return (
+  return (<>
     <Section eyebrow="Ekran wyniku · PDF · e-mail" title="Wynik i raport" desc="Gotowe szablony (bez edytora wykresów). Ten sam raport na ekranie, w PDF i w e-mailu.">
       <div className="grid gap-6 sm:grid-cols-2">
         <div className="grid gap-2"><span className="text-xs font-semibold">Elementy raportu</span>{items.map((x) => <Label key={x} className="items-start gap-2 font-normal leading-snug"><Checkbox defaultChecked disabled={dis} />{x}</Label>)}</div>
@@ -588,6 +604,13 @@ function VizView({ def }: { def: any }) {
       </div>
       {chart}
     </Section>
+    <Section eyebrow="Raport" title="Szablon opisu" desc="Tekst raportu składany z szablonu i słownika opisów (jak w aplikacji). Pokazany tak, jak jest zapisany w wersji.">
+      <ReportTemplate def={def} />
+    </Section>
+    <Section eyebrow="Raport" title="Zalecenia" desc="Reguły wyboru zaleceń po opisie wyników.">
+      <RecommendationRules def={def} />
+    </Section>
+    </>
   )
 }
 function MsgView() {

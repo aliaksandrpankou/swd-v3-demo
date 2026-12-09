@@ -22,11 +22,11 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { Sel } from "@/components/sel"
 import { AREAS } from "@/lib/content"
-import { B36, BATCHES, CODES, EXAMS, FRAMES, ORDER, TOOLS, activeVersion, bump, draftVersion, go, makeCode, mkVersion, plDate, slugify, todayISO } from "@/lib/model"
+import { BATCHES, CODES, EXAMS, FRAMES, ORDER, TOOLS, activeVersion, bump, draftVersion, go, makeCode, mkVersion, plDate, slugify, todayISO } from "@/lib/model"
 import { B36Result, DkcpResult } from "@/portal/Result"
 import { startExam } from "@/portal/exam"
-import { SLUG_OF } from "@/lib/tool-data"
-import { onToolData, preloadToolData } from "@/lib/use-tool-data"
+import { SLUG_OF, type ToolData } from "@/lib/tool-data"
+import { onToolData, peekToolData, preloadToolData } from "@/lib/use-tool-data"
 import { Builder, BS } from "./Builder"
 import { cn } from "cn"
 
@@ -36,8 +36,11 @@ export function dl(name: string, text: string, type = "application/json") { cons
 export function testTool(k: string) {
   const t = TOOLS[k], v = draftVersion(t) || activeVersion(t)
   if (!v) return toast.error("Brak wersji do przetestowania.")
-  // The examination runs on the tool's published data: start it once they are loaded, so the test flag is kept.
-  preloadToolData(SLUG_OF[k]); onToolData(SLUG_OF[k], (data) => { startExam(k, { ver: v.n, test: true, data }); location.hash = "#/t/" + k + "/badanie" })
+  // The examination runs on the version's data: a draft's own copy (its changed fields apply at once), else the
+  // published data once they are loaded, so the test flag is kept.
+  const start = (data: ToolData) => { startExam(k, { ver: v.n, test: true, data }); location.hash = "#/t/" + k + "/badanie" }
+  if (v.data) start(v.data)
+  else { preloadToolData(SLUG_OF[k]); onToolData(SLUG_OF[k], start) }
   toast.info(`Test ${t.short} v${v.n}${v.status === "Szkic" ? " (szkic)" : ""}`, { description: "Badanie z kodem testowym — nie trafia do eksportu dla statystyków." })
 }
 
@@ -155,7 +158,7 @@ function NewToolDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v
   const create = () => {
     if (!f.s.trim() || !f.p.trim()) { toast.error("Uzupełnij skrót i prefiks kodów."); return }
     const k = slugify(f.s) || "nowe", [from, to] = f.age.split(/[–-]/).map((x) => x.trim())
-    const def = { slug: k, name: f.full || f.s, ageGroups: [{ id: "all", from: from || "0;0", to: to || "99;11" }], metric: { fields: [{ id: "birthDate", kind: "date", label: "Data urodzenia", required: true }, { id: "examinationDate", kind: "date", label: "Data badania", required: true }] }, form: { steps: [{ id: "krok1", title: "Wyniki surowe", fields: [] }] }, steps: [], indicators: [], resultsTable: [] }
+    const def = { slug: k, name: f.full || f.s, ageGroups: [{ id: "all", from: from || "0;0", to: to || "99;11" }], metric: { fields: [{ id: "birthDate", kind: "date", label: "Data urodzenia", required: true }, { id: "examinationDate", kind: "date", label: "Data badania", required: true }] }, form: { steps: [{ id: "krok1", title: "Wyniki surowe", skippable: false, fields: [] }] }, calculation: { tables: [], indicators: [], steps: [] }, report: { template: "", bySex: false, texts: [], resultsTable: { rows: [] } } }
     TOOLS[k] = { key: k, short: f.s, full: f.full || f.s, prefix: f.p.toUpperCase(), digits: 9, age: f.age || "–", time: "–", status: "Szkic", desc: "", versions: [mkVersion(1, "Szkic", def, plDate(todayISO()))], log: [] }
     FRAMES[k] = [{ title: "Osoba badana", fields: ["birthDate"] }, { title: "Badanie", fields: ["examinationDate"], age: true }]
     ORDER.push(k); onOpenChange(false); go("#/admin/t/" + k); toast.success("Utworzono szkic v1", { description: "Dodaj pola: wklej listę z arkusza lub z Excela." })
@@ -319,7 +322,7 @@ function ExportCard() {
   const [tools, setTools] = useState<string[]>([...ORDER]), [from, setFrom] = useState(new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10)), [to, setTo] = useState(todayISO()), [test, setTest] = useState(false)
   const rows = EXAMS.filter((e) => tools.includes(e.tool) && e.date >= from && e.date <= to && (test || !e.test))
   const run = () => {
-    const tests = B36.form.steps[1].fields.map((f: any) => f.id), scales = AREAS.flatMap((a) => a.scales), areas = AREAS.map((a) => a.key)
+    const tests = (peekToolData("b3-6")?.definition.form.steps.find((st) => st.id === "tests")?.fields ?? []).map((f) => f.id), scales = AREAS.flatMap((a) => a.scales), areas = AREAS.map((a) => a.key)
     const head = ["badanie", "narzedzie", "wersja", "kod", "testowe", "data", "wiek", "wiek_mies", "plec", ...tests.map((x: string) => "ws_" + x), ...tests.map((x: string) => "sten_" + x), ...scales.map((x) => "sten_" + x), ...areas.map((x) => "sten_" + x)]
     const val = (r: any, k: string) => (r && r.ok && r.inactive && !r.inactive.has(k) ? r.values[k] : "")
     const lines = rows.map((e) => [e.id, TOOLS[e.tool].short, e.ver, e.code, e.test ? 1 : 0, e.date, e.age, e.months, e.sex, ...tests.map((x: string) => (e.raw?.[x] != null ? String(e.raw[x]).replace(".", ",") : "")), ...tests.map((x: string) => val(e.result, "sten_" + x)), ...scales.map((x) => val(e.result, x)), ...areas.map((x) => val(e.result, x))].join(";"))
