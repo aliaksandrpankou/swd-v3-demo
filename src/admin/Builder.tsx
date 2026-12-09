@@ -1,0 +1,624 @@
+import { useEffect, useState, type ReactNode } from "react"
+import {
+  ArrowArcLeftIcon, ArrowLeftIcon, ArrowRightIcon, CheckCircleIcon, ClipboardTextIcon, ClockCounterClockwiseIcon, DesktopIcon, DeviceMobileIcon, DotsSixVerticalIcon,
+  DownloadSimpleIcon, EyeIcon, FileArrowUpIcon, InfoIcon, ListChecksIcon, PencilSimpleIcon, PlayIcon, PlusIcon, RocketLaunchIcon, SidebarSimpleIcon,
+  TrashIcon, WarningCircleIcon, WarningIcon, ArchiveIcon,
+} from "@phosphor-icons/react"
+import { toast } from "sonner"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import { Kbd } from "@/components/ui/kbd"
+import { Label } from "@/components/ui/label"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { ScrollArea } from "@/components/ui/scroll-area"
+import { Separator } from "@/components/ui/separator"
+import { SidebarTrigger } from "@/components/ui/sidebar"
+import { Switch } from "@/components/ui/switch"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Textarea } from "@/components/ui/textarea"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { confirm } from "@/components/confirm"
+import { Sel } from "@/components/sel"
+import { AREAS, MSG } from "@/lib/content"
+import { ageOf, activeField, calculate } from "@/lib/engine"
+import { B36, CASES, EXAMS, FRAMES, TABLES, TOOLS, activeVersion, bump, caseAnswers, draftVersion, fmt, idOfCaseKey, logEv, mkVersion, numError, nowHM, parseNum, plDate, slugify, todayISO, useStore, type Tool, type Version } from "@/lib/model"
+import { StenChart } from "@/portal/Result"
+import { MetricField, Hint, Err } from "@/portal/fields"
+import { th, testTool, dl } from "./Admin"
+import { cn } from "cn"
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export const BS = { key: "", node: "st:1", focus: 0, tab: "props", tree: true, right: true, dev: "desk", group: "g60-65", casesRun: null as any, cmpRun: null as any, ver: null as number | null, hist: [] as string[] }
+const TYPES: Record<string, [string, string]> = { number: ["Liczba", "wynik, zakres, krok"], singleChoice: ["Jednokrotny wybór", "przyciski radiowe"], multiChoice: ["Wielokrotny wybór", "pola wyboru"], select: ["Lista rozwijana", "lista"], text: ["Krótki tekst", "odpowiedź tekstowa"], date: ["Data", "np. data badania"] }
+const FORMATS: [string, string][] = [["1", "Liczby całkowite"], ["0.1", "1 miejsce po przecinku"], ["0.5", "Tylko ,0 lub ,5"]]
+const ST: Record<string, string> = { Aktywna: "aktywna", Szkic: "szkic", Archiwalna: "archiwalna" }
+const T = () => TOOLS[BS.key]
+function editV(): Version { const t = T(); if (BS.ver) { const v = t.versions.find((x) => x.n === BS.ver); if (v) return v; BS.ver = null } return draftVersion(t) || activeVersion(t)! }
+const ro = () => editV().status !== "Szkic"
+const stepFields = (def: any, node: string): any[] | null => node === "met" ? def.metric.fields : /^st:(\d+)$/.test(node) ? def.form.steps[+node.slice(3)]?.fields ?? null : null
+function snap() { BS.hist.push(JSON.stringify(editV().def)); if (BS.hist.length > 60) BS.hist.shift() }
+function undo() { if (!BS.hist.length) return toast("Brak zmian do cofnięcia."); editV().def = JSON.parse(BS.hist.pop()!); bump(); toast("Cofnięto zmianę.") }
+const calcIds = (def: any) => { const s = new Set<string>(); (def.steps || []).forEach((x: any) => (x.fields || []).forEach((f: string) => s.add(f))); return s }
+type Issue = { l: "e" | "w"; m: string; node: string; fi: number | null; where: string }
+function issues(): Issue[] {
+  const def = editV().def, out: Issue[] = [], all = [...def.metric.fields, ...def.form.steps.flatMap((s: any) => s.fields)], cnt: Record<string, number> = {}
+  all.forEach((f: any) => (cnt[f.id] = (cnt[f.id] || 0) + 1))
+  const where = (f: any): [string, number] => { if (def.metric.fields.includes(f)) return ["met", def.metric.fields.indexOf(f)]; const si = def.form.steps.findIndex((s: any) => s.fields.includes(f)); return ["st:" + si, def.form.steps[si].fields.indexOf(f)] }
+  for (const f of all) {
+    const [node, fi] = where(f), w = (l: "e" | "w", m: string) => out.push({ l, m, node, fi, where: f.label || f.id })
+    if (!String(f.label || "").trim()) w("e", "Pole bez etykiety")
+    if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(f.id)) w("e", `ID „${f.id}” może zawierać tylko litery, cyfry i _`)
+    else if (cnt[f.id] > 1) w("e", `Zduplikowane ID „${f.id}”`)
+    if (f.kind === "number") { if (f.min == null || Number.isNaN(f.min) || f.max == null || Number.isNaN(f.max)) w("e", "Uzupełnij zakres min–max"); else if (f.min > f.max) w("e", `Min (${fmt(f.min)}) większe niż max (${fmt(f.max)})`) }
+    if (["singleChoice", "multiChoice", "select"].includes(f.kind) && (!f.options || f.options.filter((o: any) => o.label.trim()).length < 2)) w("e", "Pole wyboru wymaga co najmniej 2 odpowiedzi")
+  }
+  const used = calcIds(def), formIds = new Set(def.form.steps.flatMap((s: any) => s.fields.map((f: any) => f.id)))
+  if ((def.steps || []).length) {
+    for (const id of used) if (!formIds.has(id)) out.push({ l: "e", m: `Obliczenia używają pola „${id}”, którego nie ma w formularzu`, node: "logic", fi: null, where: "Logika i normy" })
+    for (const s of def.form.steps) for (const f of s.fields) if (f.kind === "number" && !used.has(f.id)) { const [node, fi] = where(f); out.push({ l: "w", m: `Pole „${f.id}” nie jest używane w obliczeniach`, node, fi, where: f.label }) }
+  }
+  return out
+}
+export function runCases(def: any) {
+  return CASES.map((c) => {
+    const a = ageOf(c.input.birthDate, c.input.examDate)!, r = calculate(def, TABLES, caseAnswers(c), a.months)
+    if (!r.ok) return { c, ok: false, diffs: [r.error], r: null }
+    const map: Record<string, string> = { Poznawczy: "area_poz", Motoryczny: "area_mot", "Emocjonalno-społeczny": "area_es", "Kompetencje edukacyjne": "area_ke" }, diffs: string[] = []
+    for (const [k, v] of Object.entries(c.expected.areas)) { const got = r.inactive.has(map[k]) ? null : r.values[map[k]]; if (got !== v) diffs.push(`${k}: ${got} ≠ ${v}`) }
+    for (const [k, v] of Object.entries(c.expected.tests)) { const key = "sten_" + idOfCaseKey(k), got = r.inactive.has(key) ? null : r.values[key]; if (got !== v) diffs.push(`${k}: ${got} ≠ ${v}`) }
+    return { c, r, ok: !diffs.length, diffs }
+  })
+}
+
+/* ---------------- version actions ---------------- */
+function viewVer(n: number | null) { const t = T(); BS.ver = n; BS.node = t.key === "b36" ? "st:1" : "st:0"; BS.focus = 0; BS.hist = []; bump() }
+function newDraft() {
+  const t = T(), a = activeVersion(t)!; if (draftVersion(t)) return
+  t.versions.push(mkVersion(Math.max(...t.versions.map((v) => v.n)) + 1, "Szkic", a.def, plDate(todayISO())))
+  BS.ver = null; BS.hist = []; bump(); toast.success(`Utworzono szkic v${draftVersion(t)!.n}`, { description: `Kopia v${a.n}. Diagności nadal pracują na v${a.n}.` })
+}
+function diffSummary(a: any, b: any) {
+  const ids = (d: any) => new Map<string, any>([...d.metric.fields, ...d.form.steps.flatMap((s: any) => s.fields)].map((f: any) => [f.id, f]))
+  const A = ids(a), Bm = ids(b)
+  return { add: [...Bm.keys()].filter((k) => !A.has(k)), del: [...A.keys()].filter((k) => !Bm.has(k)), ch: [...Bm.keys()].filter((k) => A.has(k) && JSON.stringify(A.get(k)) !== JSON.stringify(Bm.get(k))) }
+}
+function KV({ rows }: { rows: [ReactNode, ReactNode][] }) {
+  return <div className="mt-1 grid grid-cols-[150px_1fr] border-t text-left text-xs">{rows.map(([a, b], i) => <div key={i} className="contents [&>div]:border-b [&>div]:py-2"><div className="pr-3 text-muted-foreground">{a}</div><div className="text-foreground">{b}</div></div>)}</div>
+}
+function publish() {
+  const t = T(), d = draftVersion(t)!, a = activeVersion(t), s = a ? diffSummary(a.def, d.def) : { add: [], del: [], ch: [] }
+  const run = t.key === "b36" ? runCases(d.def) : null, ok = run ? run.filter((x) => x.ok).length : 0
+  confirm({ wide: true, icon: <RocketLaunchIcon />, title: `Opublikować v${d.n}?`, ok: `Opublikuj v${d.n}`, body: <KV rows={[
+    [`Zmiany względem v${a?.n ?? "–"}`, <>{s.add.length} nowych pól{s.add.length ? <span className="font-mono"> ({s.add.join(", ")})</span> : ""} · {s.del.length} usuniętych · {s.ch.length} zmienionych</>],
+    ["Przypadki testowe", run ? <b className={ok === run.length ? "text-success" : "text-destructive"}>{ok}/{run.length} zgodnych</b> : "brak przypadków dla tego narzędzia"],
+    ["Diagności", `Nowe badania od razu na v${d.n}. Badania rozpoczęte na v${a?.n ?? "–"} kończą się na v${a?.n ?? "–"}.`],
+    ["Dane i eksport", `Wyniki historyczne pozostają przypięte do v${a?.n ?? "–"}. Nowe lub zmienione ID pola = nowa kolumna w eksporcie; stare kolumny i dane zostają.`],
+    ["Powrót", `v${a?.n ?? "–"} będzie archiwalna i można ją przywrócić jednym kliknięciem.`],
+  ]} />, onOk: () => { if (a) a.status = "Archiwalna"; d.status = "Aktywna"; d.date = plDate(todayISO()); if (t.status === "Szkic") t.status = "Aktywne"; logEv(t, `Opublikowano v${d.n}${a ? ` (v${a.n} → archiwalna)` : ""}`); BS.ver = null; bump(); toast.success(`Opublikowano v${d.n}`, { description: "Diagności widzą nową wersję." }) } })
+}
+function RestoreBody({ n, onWhy }: { n: number; onWhy: (s: string) => void }) {
+  const t = T(), a = activeVersion(t)!, d = draftVersion(t), v = t.versions.find((x) => x.n === n)!
+  const run = t.key === "b36" ? runCases(v.def) : null, ok = run ? run.filter((x) => x.ok).length : 0
+  return (
+    <>
+      <KV rows={[
+        ["Diagności", `Od razu pracują na v${n}. Badania rozpoczęte na v${a.n} kończą się na v${a.n}.`],
+        [`Wersja v${a.n}`, "Nie zostaje usunięta — staje się archiwalna. Można ją przejrzeć i przywrócić z powrotem."],
+        ["Wyniki", `Badania wykonane na v${a.n} zostają przypięte do v${a.n} (bez przeliczania). Eksport pokazuje numer wersji przy każdym badaniu.`],
+        ...(d ? [[`Szkic v${d.n}`, "Zostaje bez zmian — możesz w nim poprawić błąd i opublikować ponownie."] as [string, string]] : []),
+        [`Przypadki testowe v${n}`, run ? <b className={ok === run.length ? "text-success" : "text-destructive"}>{ok}/{run.length} zgodnych</b> : "brak przypadków"],
+      ]} />
+      <Field className="mt-3 text-left"><FieldLabel htmlFor="rs-why">Powód (zapisywany w historii)</FieldLabel><Input id="rs-why" placeholder={`np. błąd w normach v${a.n}`} onChange={(e) => onWhy(e.target.value)} /></Field>
+    </>
+  )
+}
+function restoreVer(n: number) {
+  const t = T(), a = activeVersion(t)!, v = t.versions.find((x) => x.n === n)!; let why = ""
+  confirm({ wide: true, tone: "warning", icon: <ClockCounterClockwiseIcon />, title: `Przywrócić v${n} do pracy?`, ok: `Przywróć v${n}`, body: <RestoreBody n={n} onWhy={(s) => (why = s)} />,
+    onOk: () => { a.status = "Archiwalna"; v.status = "Aktywna"; logEv(t, `Przywrócono v${n} do pracy (v${a.n} → archiwalna)${why.trim() ? ": " + why.trim() : ""}`); BS.ver = null; BS.node = "ver"; bump(); toast.success(`v${n} jest znowu aktywna`, { description: `Diagności widzą v${n}; v${a.n} jest w archiwum.` }) } })
+}
+
+/* ---------------- builder shell ---------------- */
+export function Builder({ k }: { k: string }) {
+  useStore()
+  if (BS.key !== k) { BS.key = k; BS.node = k === "b36" ? "st:1" : "st:0"; BS.focus = 0; BS.casesRun = null; BS.cmpRun = null; BS.hist = []; BS.ver = null }
+  const [, re] = useState(0); const rerender = () => re((x) => x + 1)
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement).tagName?.toLowerCase(), inF = ["input", "textarea", "select"].includes(tag) || (e.target as HTMLElement).isContentEditable
+      if (inF) return
+      if (e.key === "[") { BS.tree = !BS.tree; rerender() }
+      if (e.key === "]") { BS.right = !BS.right; rerender() }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo() }
+    }
+    window.addEventListener("keydown", on); return () => window.removeEventListener("keydown", on)
+  }, [])
+  const t = T(), v = editV(), a = activeVersion(t), list = issues(), e = list.filter((x) => x.l === "e").length, w = list.length - e
+  const arch = v.status === "Archiwalna"
+  return (
+    <div className="flex min-h-0 flex-1 flex-col bg-background">
+      <header className={cn("flex h-12 shrink-0 items-center gap-2 border-b px-2", arch && "bg-muted/50")}>
+        <SidebarTrigger />
+        <Button variant="ghost" size="icon-sm" render={<a href="#/admin" />} aria-label="Narzędzia"><ArrowLeftIcon /></Button>
+        <b className="truncate text-sm">{t.short}</b>
+        <Sel label="Wersja" className={cn("h-7 w-40", v.status === "Szkic" && "border-dashed", arch && "text-muted-foreground")} value={String(v.n)} items={t.versions.slice().reverse().map((x) => [String(x.n), `v${x.n} · ${ST[x.status]}`])} onChange={(n) => viewVer(+n)} />
+        {a && a !== v && <Tooltip><TooltipTrigger render={<Badge className="bg-success/10 text-success" />}><span className="size-1.5 animate-pulse rounded-full bg-success" />Na żywo: v{a.n}</TooltipTrigger><TooltipContent>Tę wersję widzą teraz diagności</TooltipContent></Tooltip>}
+        <span className="flex-1" />
+        {v.status === "Szkic" && <span className="flex items-center gap-1 text-[11px] text-muted-foreground max-lg:hidden"><CheckCircleIcon className="text-success" />Zapisano {nowHM()}</span>}
+        {v.status === "Szkic" && <IssuesButton list={list} e={e} w={w} />}
+        <ToggleGroup multiple value={[BS.tree && "tree", BS.right && "right"].filter(Boolean) as string[]} onValueChange={(vals) => { BS.tree = vals.includes("tree"); BS.right = vals.includes("right"); rerender() }} variant="outline" size="sm" className="max-md:hidden">
+          <Tooltip><TooltipTrigger render={<ToggleGroupItem value="tree" aria-label="Struktura" />}><SidebarSimpleIcon /></TooltipTrigger><TooltipContent>Struktura <Kbd>[</Kbd></TooltipContent></Tooltip>
+          <Tooltip><TooltipTrigger render={<ToggleGroupItem value="right" aria-label="Panel boczny" />}><SidebarSimpleIcon className="-scale-x-100" /></TooltipTrigger><TooltipContent>Właściwości i podgląd <Kbd>]</Kbd></TooltipContent></Tooltip>
+        </ToggleGroup>
+        <Button variant="outline" size="sm" onClick={() => testTool(t.key)}><PlayIcon data-icon="inline-start" />Testuj</Button>
+        {v.status === "Szkic" ? <Button size="sm" disabled={e > 0} onClick={publish}><RocketLaunchIcon data-icon="inline-start" />Opublikuj v{v.n}</Button>
+          : arch ? <Button size="sm" className="bg-warning text-warning-foreground hover:bg-warning/85" onClick={() => restoreVer(v.n)}><ClockCounterClockwiseIcon data-icon="inline-start" />Przywróć v{v.n} do pracy</Button>
+          : draftVersion(t) ? <Button size="sm" variant="secondary" onClick={() => viewVer(draftVersion(t)!.n)}><PencilSimpleIcon data-icon="inline-start" />Otwórz szkic v{draftVersion(t)!.n}</Button>
+          : <Button size="sm" onClick={newDraft}><PlusIcon data-icon="inline-start" />Nowa wersja (szkic)</Button>}
+      </header>
+      <div className="flex min-h-0 flex-1">
+        {BS.tree && <Tree list={list} />}
+        <main className="min-w-0 flex-1 overflow-auto bg-page">
+          {arch ? (
+            <div className="mx-4 mt-4 flex flex-wrap items-center gap-3 border border-l-[3px] border-l-muted-foreground bg-background px-4 py-2.5 text-xs text-muted-foreground animate-in fade-in-0">
+              <ArchiveIcon className="size-4" /><span className="flex-1"><b className="text-foreground">Podgląd wersji archiwalnej v{v.n}</b> (tylko do odczytu). Diagności pracują teraz na v{a?.n}. Jeśli nowa wersja ma błąd, przywróć v{v.n} do pracy — v{a?.n} nie zostanie usunięta.</span>
+              <Button size="xs" variant="outline" onClick={() => restoreVer(v.n)}><ClockCounterClockwiseIcon data-icon="inline-start" />Przywróć v{v.n}</Button>
+            </div>
+          ) : ro() && (
+            <div className="mx-4 mt-4 flex items-center gap-3 border border-l-[3px] border-l-primary bg-primary/5 px-4 py-2.5 text-xs text-muted-foreground">
+              <InfoIcon className="size-4 text-primary" /><span className="flex-1">Wersja v{v.n} jest aktywna i tylko do odczytu. Zmiany wprowadza się w nowej wersji (szkicu).</span>
+              {!draftVersion(t) && <Button size="xs" onClick={newDraft}><PlusIcon data-icon="inline-start" />Nowa wersja</Button>}
+            </div>
+          )}
+          <div key={BS.node + v.n} className={cn("max-w-6xl p-4 pb-24 animate-in fade-in-0", ro() && "[&_input:disabled]:opacity-80")}><Canvas list={list} /></div>
+        </main>
+        {BS.right && <RightPanel rerender={rerender} />}
+      </div>
+    </div>
+  )
+}
+function IssuesButton({ list, e, w }: { list: Issue[]; e: number; w: number }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger render={<Button variant="outline" size="sm" className={cn(e ? "border-destructive/40 text-destructive" : w ? "border-warning/40 text-warning" : "border-success/40 text-success")} />}>
+        {e ? <WarningCircleIcon weight="fill" data-icon="inline-start" /> : w ? <WarningIcon weight="fill" data-icon="inline-start" /> : <CheckCircleIcon weight="fill" data-icon="inline-start" />}
+        {e ? `${e} ${e === 1 ? "błąd" : e < 5 ? "błędy" : "błędów"}${w ? ` · ${w} uw.` : ""}` : w ? `${w} ${w === 1 ? "uwaga" : "uwagi"}` : "Gotowe do publikacji"}
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-[26rem] p-0 font-mono">
+        <ScrollArea className="max-h-[60vh]">
+          {!list.length && <p className="flex items-center gap-2 p-3 text-success"><CheckCircleIcon weight="fill" />Brak problemów — można publikować.</p>}
+          {list.map((x, i) => (
+            <button key={i} className="flex w-full gap-2.5 border-b px-3 py-2 text-left text-[11.5px] hover:bg-muted" onClick={() => { BS.node = x.node; if (x.fi != null) { BS.focus = x.fi; BS.tab = "props"; BS.right = true } setOpen(false); bump() }}>
+              {x.l === "e" ? <WarningCircleIcon weight="fill" className="mt-px size-4 shrink-0 text-destructive" /> : <WarningIcon weight="fill" className="mt-px size-4 shrink-0 text-warning" />}
+              <span><span className="block text-foreground">{x.m}</span><span className="text-muted-foreground">{x.where}</span></span>
+            </button>
+          ))}
+        </ScrollArea>
+      </PopoverContent>
+    </Popover>
+  )
+}
+function Tree({ list }: { list: Issue[] }) {
+  const def = editV().def
+  const mark = (n: string) => list.some((x) => x.node === n && x.l === "e") ? <WarningCircleIcon weight="fill" className="size-3.5 text-destructive" /> : list.some((x) => x.node === n) ? <WarningIcon weight="fill" className="size-3.5 text-warning" /> : null
+  const node = (id: string, label: ReactNode, ct?: number | null, kn?: string) => (
+    <button key={id} onClick={() => { BS.node = id; BS.focus = 0; bump() }} className={cn("group flex w-full min-w-0 items-center gap-2 px-3 py-1.5 text-left text-xs text-foreground/75 transition-colors hover:bg-muted hover:text-foreground", BS.node === id && "bg-primary/10 font-semibold text-primary shadow-[inset_3px_0_0_var(--primary)] hover:bg-primary/10 hover:text-primary")}>
+      {kn && <span className={cn("shrink-0 text-[10px] text-muted-foreground", BS.node === id && "text-primary/70")}>{kn}</span>}
+      <span className="min-w-0 flex-1 truncate">{label}</span>{mark(id)}
+      {ct != null && <span className={cn("bg-muted px-1.5 text-[10px] text-muted-foreground", BS.node === id && "bg-background text-primary")}>{ct}</span>}
+    </button>
+  )
+  const H = ({ children, action }: { children: ReactNode; action?: ReactNode }) => <div className="flex items-center justify-between px-3 pt-4 pb-1 text-[10px] font-semibold tracking-widest text-muted-foreground/70 uppercase">{children}{action}</div>
+  return (
+    <aside className="w-60 shrink-0 overflow-auto border-r bg-background max-md:hidden" aria-label="Struktura narzędzia">
+      <H>Start</H>{node("info", "Informacje wstępne")}
+      <H action={!ro() && <Button variant="ghost" size="xs" onClick={addStep}><PlusIcon />Ekran</Button>}>Ekrany badania</H>
+      {node("met", "Dane metryczne i kod", def.metric.fields.length, "Ekran 1")}
+      {def.form.steps.map((s: any, i: number) => node("st:" + i, s.title, s.fields.length, `Ekran ${i + 2}`))}
+      {node("viz", "Wynik i raport", null, `Ekran ${def.form.steps.length + 2}`)}
+      <H>Wynik</H>{node("logic", "Logika i normy")}{node("cases", "Przypadki testowe", BS.key === "b36" ? CASES.length : 0)}{node("msg", "Komunikaty walidacji")}
+      <H>Publikacja</H>{node("ver", "Wersje, status i kody", T().versions.length)}
+      <p className="px-3 py-5 text-[10.5px] leading-relaxed text-muted-foreground/70">Skróty: <Kbd>[</Kbd> <Kbd>]</Kbd> panele · <Kbd>Ctrl</Kbd>+<Kbd>Z</Kbd> cofnij · <Kbd>Ctrl</Kbd>+<Kbd>B</Kbd> menu</p>
+    </aside>
+  )
+}
+function addStep() { if (ro()) return; snap(); const def = editV().def; def.form.steps.push({ id: "krok" + (def.form.steps.length + 1), title: "Nowy ekran", skippable: false, fields: [] }); BS.node = "st:" + (def.form.steps.length - 1); BS.focus = 0; bump() }
+function addField(at?: number) {
+  if (ro()) return; const fs = stepFields(editV().def, BS.node); if (!fs) return; snap()
+  const i = at ?? fs.length; let id = "pole_" + (fs.length + 1); while (fs.some((f) => f.id === id)) id += "_"
+  fs.splice(i, 0, { id, kind: "number", label: "", required: true, min: 0, max: 10, step: 1 }); BS.focus = i; bump()
+  setTimeout(() => (document.querySelector(`[data-fi="${i}"] [data-c="label"]`) as HTMLInputElement | null)?.focus(), 30)
+}
+function setKind(f: any, k: string) {
+  f.kind = k
+  if (k === "number") { f.min ??= 0; f.max ??= 10; f.step ??= 1; delete f.options }
+  else if (["singleChoice", "multiChoice", "select"].includes(k)) { if (!f.options?.length) f.options = [{ value: "1", label: "Odpowiedź 1" }, { value: "2", label: "Odpowiedź 2" }]; delete f.min; delete f.max; delete f.step }
+  else { delete f.options; delete f.min; delete f.max; delete f.step }
+}
+function Canvas({ list }: { list: Issue[] }) {
+  const def = editV().def, fs = stepFields(def, BS.node)
+  if (fs) return <SectionView def={def} fs={fs} list={list} />
+  const V = ({ info: InfoView, viz: VizView, logic: LogicView, cases: CasesView, msg: MsgView, ver: VerView } as Record<string, (p: { def: any }) => ReactNode>)[BS.node] || InfoView
+  return <V def={def} />
+}
+
+/* ---------------- section table ---------------- */
+function SectionView({ def, fs, list }: { def: any; fs: any[]; list: Issue[] }) {
+  const isMet = BS.node === "met", si = isMet ? -1 : +BS.node.slice(3), st = isMet ? null : def.form.steps[si], dis = ro()
+  const [paste, setPaste] = useState(false), [drag, setDrag] = useState<number | null>(null)
+  const commit = (f: any, c: string, val: any) => {
+    snap()
+    if (c === "required") f.required = val; else if (c === "doNotStore") f.doNotStore = val === "1"; else if (c === "kind") setKind(f, val)
+    else if (c === "min" || c === "max") f[c] = parseNum(val).v ?? NaN; else if (c === "step") f.step = Number(val); else if (c === "id") f.id = String(val).trim(); else f[c] = val
+    bump()
+  }
+  return (
+    <Card className="gap-0 pb-0">
+      <CardHeader className="border-b pb-3">
+        <div className="text-[10.5px] font-semibold tracking-widest text-primary uppercase">Ekran {isMet ? 1 : si + 2} · {isMet ? "przed kodem dostępu" : st.skippable ? "można pominąć" : "obowiązkowy"}</div>
+        {dis || isMet ? <CardTitle className="text-base font-bold">{isMet ? "Dane metryczne i kod" : st.title}</CardTitle>
+          : <Input aria-label="Nazwa ekranu" defaultValue={st.title} key={st.title} onBlur={(e) => { if (e.target.value !== st.title) { snap(); st.title = e.target.value; bump() } }} className="h-8 max-w-xl border-transparent px-1 text-base font-bold hover:border-input" />}
+        {!dis && <CardAction className="flex gap-1.5"><Button variant="outline" size="sm" onClick={() => setPaste(true)}><ClipboardTextIcon data-icon="inline-start" />Wklej listę / z Excela</Button><Button size="sm" onClick={() => addField()}><PlusIcon data-icon="inline-start" />Pole</Button></CardAction>}
+        {isMet && <CardDescription className="flex flex-wrap gap-1 pt-1">Ramki: {(FRAMES[BS.key] || []).map((f, i) => <Badge key={i} variant="secondary">{i + 1}. {f.title}</Badge>)}<Badge className="bg-primary/10 text-primary">{(FRAMES[BS.key] || []).length + 1}. Kod dostępu</Badge><span className="text-muted-foreground">· wiek liczony z daty urodzenia i daty badania</span></CardDescription>}
+        {!isMet && !dis && (
+          <div className="flex flex-wrap gap-5 pt-2 text-xs">
+            <Label className="gap-2 font-normal"><Switch size="sm" checked={!!st.skippable} onCheckedChange={(c) => { snap(); st.skippable = c; bump() }} />Diagnosta może pominąć ten ekran</Label>
+            <Label className="gap-2 font-normal text-muted-foreground"><Switch size="sm" checked disabled />Potwierdzenie przed przejściem dalej</Label>
+          </div>
+        )}
+      </CardHeader>
+      <div className="overflow-x-auto">
+        <Table className="min-w-[880px]">
+          <TableHeader><TableRow className="bg-muted/40 hover:bg-muted/40">
+            <TableHead className="w-12" /><TableHead className={th}>Etykieta · ID pola (kolumna w bazie)</TableHead><TableHead className={cn(th, "w-40")}>Typ</TableHead>
+            <TableHead className={cn(th, "w-16 text-right")}>Min</TableHead><TableHead className={cn(th, "w-16 text-right")}>Max</TableHead><TableHead className={cn(th, "w-40")}>Format</TableHead>
+            <TableHead className={cn(th, "w-24")}>Wiek</TableHead><TableHead className={cn(th, "w-12 text-center")}>Wym.</TableHead><TableHead className={cn(th, "w-32")}>Zapis</TableHead><TableHead className="w-16" />
+          </TableRow></TableHeader>
+          <TableBody>
+            {fs.map((f, fi) => {
+              const er = list.filter((x) => x.node === BS.node && x.fi === fi), bad = er.some((x) => x.l === "e"), isN = f.kind === "number", foc = BS.focus === fi
+              const cell = "h-7 border-transparent bg-transparent px-1.5 hover:border-input focus-visible:bg-background disabled:opacity-100 disabled:bg-transparent"
+              return (
+                <TableRow key={fi + ":" + f.id} data-fi={fi} draggable={!dis} onDragStart={() => setDrag(fi)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (drag == null || drag === fi || dis) return; snap(); const [m] = fs.splice(drag, 1); fs.splice(fi, 0, m); BS.focus = fi; setDrag(null); bump() }}
+                  onClick={() => { if (BS.focus !== fi) { BS.focus = fi; bump() } }}
+                  className={cn("group/r cursor-default", foc && "bg-primary/5 shadow-[inset_3px_0_0_var(--primary)] hover:bg-primary/5", bad && "shadow-[inset_3px_0_0_var(--destructive)]", drag === fi && "opacity-40")}>
+                  <TableCell className="text-[11px] text-muted-foreground"><span className="flex items-center gap-1"><DotsSixVerticalIcon className={cn("size-4 cursor-grab opacity-30 group-hover/r:opacity-100", dis && "invisible")} />{fi + 1}</span></TableCell>
+                  <TableCell className="py-1">
+                    <Input data-c="label" aria-label="Etykieta" defaultValue={f.label} key={"l" + f.label} disabled={dis} className={cn(cell, "text-xs font-medium")} onBlur={(e) => e.target.value !== f.label && commit(f, "label", e.target.value)}
+                      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); (e.target as HTMLInputElement).blur(); if (fi === fs.length - 1) addField(fs.length); else { BS.focus = fi + 1; bump(); setTimeout(() => (document.querySelector(`[data-fi="${fi + 1}"] [data-c="label"]`) as HTMLInputElement | null)?.focus(), 20) } } }} />
+                    <Input aria-label="ID pola" defaultValue={f.id} key={"i" + f.id} disabled={dis} className={cn(cell, "h-5 text-[10.5px] text-muted-foreground")} onBlur={(e) => e.target.value !== f.id && commit(f, "id", e.target.value)} />
+                  </TableCell>
+                  <TableCell><Sel label="Typ" className={cn("h-7", dis && "border-transparent")} disabled={dis} value={f.kind} items={Object.entries(TYPES).map(([k, v]) => [k, v[0]])} onChange={(v) => commit(f, "kind", v)} /></TableCell>
+                  {isN ? <>
+                    <TableCell><Input aria-label="Min" defaultValue={fmt(f.min)} key={"mn" + f.min} disabled={dis} className={cn(cell, "text-right")} onBlur={(e) => e.target.value !== fmt(f.min) && commit(f, "min", e.target.value)} /></TableCell>
+                    <TableCell><Input aria-label="Max" defaultValue={fmt(f.max)} key={"mx" + f.max} disabled={dis} className={cn(cell, "text-right")} onBlur={(e) => e.target.value !== fmt(f.max) && commit(f, "max", e.target.value)} /></TableCell>
+                    <TableCell><Sel label="Format" className={cn("h-7", dis && "border-transparent")} disabled={dis} value={String(f.step || 1)} items={FORMATS} onChange={(v) => commit(f, "step", v)} /></TableCell>
+                  </> : <TableCell colSpan={3} className="max-w-0 truncate text-[11px] text-muted-foreground">{f.options ? f.options.map((o: any) => o.label).join(" · ") : f.kind === "date" ? "data" : "tekst"}</TableCell>}
+                  <TableCell>{f.activeWhen ? <Badge className="bg-chart-3/10 text-chart-3">{ageSel(f)}</Badge> : <Badge variant="outline" className="text-muted-foreground">wszystkie</Badge>}</TableCell>
+                  <TableCell className="text-center"><Checkbox aria-label="Wymagane" checked={f.required !== false} disabled={dis} onCheckedChange={(c) => commit(f, "required", !!c)} /></TableCell>
+                  <TableCell><Sel label="Zapis" className={cn("h-7", dis && "border-transparent")} disabled={dis} value={f.doNotStore ? "1" : "0"} items={[["0", "w bazie"], ["1", "tylko raport"]]} onChange={(v) => commit(f, "doNotStore", v)} /></TableCell>
+                  <TableCell className="text-right">
+                    <span className="flex items-center justify-end gap-1">
+                      {er.length > 0 && <Tooltip><TooltipTrigger render={<span />}>{bad ? <WarningCircleIcon weight="fill" className="size-4 text-destructive" /> : <WarningIcon weight="fill" className="size-4 text-warning" />}</TooltipTrigger><TooltipContent>{er.map((x) => x.m).join(" · ")}</TooltipContent></Tooltip>}
+                      {!dis && <Button variant="ghost" size="icon-xs" aria-label="Usuń pole" className="opacity-0 group-hover/r:opacity-100 hover:text-destructive" onClick={(e) => { e.stopPropagation(); snap(); const [x] = fs.splice(fi, 1); BS.focus = Math.max(0, Math.min(BS.focus, fs.length - 1)); bump(); toast(`Usunięto pole „${x.label || x.id}”`, { action: { label: "Cofnij", onClick: undo } }) }}><TrashIcon /></Button>}
+                    </span>
+                  </TableCell>
+                </TableRow>
+              )
+            })}
+            {!fs.length && <TableRow><TableCell colSpan={10} className="py-10 text-center"><b className="text-sm">Ekran nie ma jeszcze pól</b><p className="mb-3 text-muted-foreground">Dodaj pola pojedynczo albo wklej całą listę z arkusza lub z Excela.</p><Button size="sm" onClick={() => setPaste(true)}><ClipboardTextIcon data-icon="inline-start" />Wklej listę</Button></TableCell></TableRow>}
+          </TableBody>
+        </Table>
+      </div>
+      {!dis && <div className="flex flex-wrap items-center gap-2 border-t px-3 py-2"><Button variant="ghost" size="sm" onClick={() => addField()}><PlusIcon data-icon="inline-start" />Pole</Button><Button variant="ghost" size="sm" onClick={() => setPaste(true)}><ClipboardTextIcon data-icon="inline-start" />Wklej listę</Button><span className="text-[11px] text-muted-foreground/70"><Kbd>Enter</Kbd> w ostatnim wierszu dodaje pole · przeciągnij <DotsSixVerticalIcon className="inline size-3" />, aby zmienić kolejność</span></div>}
+      <PasteDialog open={paste} onOpenChange={setPaste} fs={fs} />
+    </Card>
+  )
+}
+const ageSel = (f: any) => !f.activeWhen ? "wszystkie" : f.activeWhen.ageGroup.includes("g36-38") ? "3;0–4;11" : "5;0–6;11"
+function parseLines(txt: string) {
+  return txt.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
+    let label: string, min: number | null = null, max: number | null = null, step = 1
+    if (l.includes("\t")) { const c = l.split("\t"); label = c[0]; min = c[1] ? parseNum(c[1]).v ?? null : null; max = c[2] ? parseNum(c[2]).v ?? null : null; if (c[3]) step = parseNum(c[3]).v || 1 }
+    else {
+      const sm = l.match(/\/\s*(\d+(?:[.,]\d+)?)/); if (sm) step = parseNum(sm[1]).v!
+      const rm = l.match(/(-?\d+(?:[.,]\d+)?)\s*[-–]\s*(-?\d+(?:[.,]\d+)?)/); if (rm) { min = parseNum(rm[1]).v!; max = parseNum(rm[2]).v! }
+      label = l.split(/\s*\((?=pole|dopuszcz|\d)/)[0].replace(/\s*\/\s*\d+([.,]\d+)?/, "").replace(/(-?\d+(?:[.,]\d+)?)\s*[-–]\s*(-?\d+(?:[.,]\d+)?)\s*$/, "").trim()
+    }
+    label = label.replace(/\s*[–-]\s*pole tekstowe.*$/i, "")
+    return { label, min, max, step, ok: !!label && min != null && max != null }
+  })
+}
+const PASTE = "Rysowanie (pole tekstowe - dopuszczalny zakres 0-20)\nŻabki – wprost 0-20\nSzybkie nazywanie 0,1-14 /0,1\nTrudna figura – kopia 0-32 /0,5\nKlocki\t0\t14"
+function PasteDialog({ open, onOpenChange, fs }: { open: boolean; onOpenChange: (v: boolean) => void; fs: any[] }) {
+  const [txt, setTxt] = useState(PASTE), rows = parseLines(txt)
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="font-mono sm:max-w-3xl">
+        <DialogHeader><DialogTitle>Wklej listę pól</DialogTitle><DialogDescription>Jedna linia = jedno pole. Rozpoznaję tekst ze specyfikacji („… dopuszczalny zakres 0-4”), <code>Nazwa 0-4</code>, krok <code>/0,5</code> lub <code>/0,1</code>, wartości ujemne i kolumny z Excela (nazwa ⇥ min ⇥ max).</DialogDescription></DialogHeader>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Textarea value={txt} onChange={(e) => setTxt(e.target.value)} className="min-h-56 font-mono text-xs" aria-label="Lista pól" />
+          <div className="max-h-60 overflow-auto ring-1 ring-border"><Table><TableHeader><TableRow><TableHead /><TableHead className={th}>Etykieta</TableHead><TableHead className={th}>Zakres</TableHead><TableHead className={th}>Krok</TableHead></TableRow></TableHeader>
+            <TableBody>{rows.map((r, i) => <TableRow key={i} className={cn(!r.ok && "bg-destructive/5")}><TableCell>{r.ok ? <CheckCircleIcon weight="fill" className="text-success" /> : <WarningCircleIcon weight="fill" className="text-destructive" />}</TableCell><TableCell className="whitespace-normal">{r.label}</TableCell><TableCell>{r.min == null ? <b className="text-destructive">brak</b> : `${fmt(r.min)}–${fmt(r.max)}`}</TableCell><TableCell>{fmt(r.step)}</TableCell></TableRow>)}</TableBody></Table></div>
+        </div>
+        <DialogFooter><Button variant="outline" onClick={() => onOpenChange(false)}>Anuluj</Button><Button onClick={() => {
+          snap(); const used = new Set(fs.map((f) => f.id))
+          rows.forEach((p) => { let id = slugify(p.label) || "pole"; const b = id; let k = 2; while (used.has(id)) id = b + "_" + k++; used.add(id); fs.push({ id, kind: "number", label: p.label, required: true, min: p.min ?? 0, max: p.ok ? p.max : NaN, step: p.step || 1 }) })
+          BS.focus = fs.length - rows.length; onOpenChange(false); bump(); toast.success(`Dodano ${rows.length} pól`, { description: rows.some((r) => !r.ok) ? "Sprawdź pola oznaczone na czerwono." : undefined })
+        }}>Dodaj {rows.length} pól</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/* ---------------- right panel: inspector / live preview ---------------- */
+function RightPanel({ rerender }: { rerender: () => void }) {
+  return (
+    <aside className={cn("flex min-w-0 shrink-0 flex-col border-l bg-background max-md:hidden", BS.tab === "preview" ? "w-[min(42%,560px)]" : "w-[360px]")}>
+      <Tabs value={BS.tab} onValueChange={(v) => { BS.tab = v as string; rerender() }} className="gap-0">
+        <TabsList variant="line" className="h-11 w-full justify-start border-b px-2"><TabsTrigger value="props" className="flex-none px-3"><ListChecksIcon />Właściwości</TabsTrigger><TabsTrigger value="preview" className="flex-none px-3"><EyeIcon />Podgląd na żywo</TabsTrigger></TabsList>
+      </Tabs>
+      <div className="min-h-0 flex-1 overflow-auto">{BS.tab === "props" ? <Inspector /> : <Preview rerender={rerender} />}</div>
+    </aside>
+  )
+}
+function H4({ children }: { children: ReactNode }) { return <h4 className="mt-5 mb-2 flex items-center gap-2 text-[10px] font-semibold tracking-widest text-muted-foreground/80 uppercase first:mt-0 after:h-px after:flex-1 after:bg-border">{children}</h4> }
+function Inspector() {
+  const def = editV().def, fs = stepFields(def, BS.node)
+  if (!fs) return <p className="p-4 text-xs text-muted-foreground">Wybierz ekran w strukturze, a potem pole w tabeli.</p>
+  const f = fs[BS.focus]; if (!f) return <p className="p-4 text-xs text-muted-foreground">Ekran nie ma pól.</p>
+  const dis = ro(), used = calcIds(def).has(f.id), isN = f.kind === "number", isC = ["singleChoice", "multiChoice", "select"].includes(f.kind)
+  const er = issues().filter((x) => x.node === BS.node && x.fi === BS.focus)
+  const set = (k: string, v: any) => { snap(); if (k === "min" || k === "max") f[k] = parseNum(v).v ?? NaN; else if (k === "step") f.step = Number(v); else if (k === "doNotStore") f.doNotStore = v === "1"; else f[k] = v; bump() }
+  return (
+    <div key={BS.node + BS.focus + f.id} className="p-4 pb-12 text-xs animate-in fade-in-0">
+      <div className="text-[10px] font-semibold tracking-widest text-primary uppercase">Pole {BS.focus + 1} z {fs.length}</div>
+      <div className="mt-0.5 mb-3 text-sm font-bold">{f.label || "(bez nazwy)"}</div>
+      {er.map((x, i) => <div key={i} className={cn("mb-2 flex items-start gap-2 border-l-[3px] px-2.5 py-1.5", x.l === "e" ? "border-destructive bg-destructive/5 text-destructive" : "border-warning bg-warning/5 text-warning")}>{x.l === "e" ? <WarningCircleIcon weight="fill" className="mt-px shrink-0" /> : <WarningIcon weight="fill" className="mt-px shrink-0" />}{x.m}</div>)}
+      <H4>Typ odpowiedzi</H4>
+      <div className="grid grid-cols-3 gap-1.5">
+        {Object.entries(TYPES).map(([k, [a, b]]) => (
+          <button key={k} disabled={dis} onClick={() => { snap(); setKind(f, k); bump() }} className={cn("border p-2 text-left text-[10.5px] leading-tight text-muted-foreground transition-colors enabled:hover:border-primary/40 enabled:hover:bg-primary/5 disabled:cursor-default", f.kind === k ? "border-primary bg-primary/10 text-primary ring-1 ring-primary" : dis && "opacity-50")}>
+            <b className={cn("block text-[11.5px] text-foreground", f.kind === k && "text-primary")}>{a}</b>{b}
+          </button>
+        ))}
+      </div>
+      <H4>Identyfikacja</H4>
+      <Field className="gap-1.5"><FieldLabel htmlFor="i-label">Etykieta dla diagnosty</FieldLabel><Input id="i-label" defaultValue={f.label} disabled={dis} onBlur={(e) => e.target.value !== f.label && set("label", e.target.value)} /></Field>
+      <Field className="mt-3 gap-1.5"><FieldLabel htmlFor="i-id">ID pola (kolumna w bazie i eksporcie)</FieldLabel><Input id="i-id" defaultValue={f.id} disabled={dis} className="font-mono" onBlur={(e) => e.target.value !== f.id && set("id", e.target.value.trim())} />
+        {(def.steps || []).length > 0 && <FieldDescription className={cn("flex items-center gap-1", used ? "text-success" : "text-warning")}>{used ? <CheckCircleIcon weight="fill" /> : <WarningIcon weight="fill" />}{used ? "używane w obliczeniach" : "nieużywane w obliczeniach"}</FieldDescription>}
+        {!dis && <Hint>Zmiana ID w nowej wersji = nowa kolumna w eksporcie, stare dane zostają.</Hint>}
+      </Field>
+      {isN && <>
+        <H4>Zakres i format liczby</H4>
+        <div className="grid grid-cols-2 gap-2">
+          <Field className="gap-1.5"><FieldLabel htmlFor="i-min">Min</FieldLabel><Input id="i-min" defaultValue={fmt(f.min)} disabled={dis} className="font-mono" onBlur={(e) => set("min", e.target.value)} /></Field>
+          <Field className="gap-1.5"><FieldLabel htmlFor="i-max">Max</FieldLabel><Input id="i-max" defaultValue={fmt(f.max)} disabled={dis} className="font-mono" onBlur={(e) => set("max", e.target.value)} /></Field>
+        </div>
+        <Field className="mt-3 gap-1.5"><FieldLabel>Format</FieldLabel><Sel label="Format" disabled={dis} size="default" value={String(f.step || 1)} items={FORMATS} onChange={(v) => set("step", v)} />
+          <Hint>Wartości ujemne są dozwolone, gdy min &lt; 0. Każdy znak minus (-, −, –) i przecinek dziesiętny są akceptowane.</Hint></Field>
+      </>}
+      {isC && <>
+        <H4>Odpowiedzi</H4>
+        <div className="grid gap-1.5">{(f.options || []).map((o: any, k: number) => (
+          <div key={k + o.label} className="flex items-center gap-1.5"><span className={cn("size-3.5 shrink-0 border border-input", f.kind !== "multiChoice" && "rounded-full")} /><Input defaultValue={o.label} disabled={dis} aria-label={`Odpowiedź ${k + 1}`} onBlur={(e) => { if (e.target.value !== o.label) { snap(); o.label = e.target.value; bump() } }} />
+            {!dis && <Button variant="ghost" size="icon-xs" aria-label="Usuń odpowiedź" onClick={() => { snap(); f.options.splice(k, 1); bump() }}><TrashIcon /></Button>}</div>
+        ))}</div>
+        {!dis && <Button variant="outline" size="sm" className="mt-2" onClick={() => { snap(); f.options.push({ value: String(f.options.length + 1), label: "Odpowiedź " + (f.options.length + 1) }); bump() }}><PlusIcon data-icon="inline-start" />Dodaj odpowiedź</Button>}
+        <Field className="mt-3 gap-1.5"><FieldLabel>Układ odpowiedzi</FieldLabel>
+          <RadioGroup value={f.layout === "row" ? "row" : "col"} disabled={dis} onValueChange={(v) => set("layout", v)} className="flex gap-4">
+            <Label className="gap-2 font-normal"><RadioGroupItem value="col" />pod sobą</Label><Label className="gap-2 font-normal"><RadioGroupItem value="row" />obok siebie</Label>
+          </RadioGroup></Field>
+        {f.kind === "multiChoice" && <div className="mt-3 grid gap-2 text-muted-foreground"><Label className="gap-2 font-normal"><Switch size="sm" checked={f.options.some((o: any) => o.excludesOthers)} disabled />„Brak danych” blokuje pozostałe</Label><Label className="gap-2 font-normal"><Switch size="sm" checked={f.options.some((o: any) => o.value === "other")} disabled />„Inne” otwiera pole tekstowe</Label></div>}
+      </>}
+      <H4>Widoczność i zapis</H4>
+      <Label className="gap-2 font-normal"><Switch size="sm" checked={f.required !== false} disabled={dis} onCheckedChange={(c) => set("required", c)} />Pole wymagane</Label>
+      {def.ageGroups.length > 1 && BS.node !== "met" && <Field className="mt-3 gap-1.5"><FieldLabel>Dotyczy grup wiekowych</FieldLabel>
+        <ToggleGroup value={[ageSel(f)]} onValueChange={(v) => { const g = v[0]; if (!g || dis) return; snap(); const ids = B36.ageGroups.map((x: any) => x.id); if (g === "wszystkie") delete f.activeWhen; else f.activeWhen = { ageGroup: g.startsWith("3") ? ids.slice(0, 6) : ids.slice(6) }; bump() }} variant="outline" size="sm" disabled={dis}>
+          {["wszystkie", "3;0–4;11", "5;0–6;11"].map((g) => <ToggleGroupItem key={g} value={g} className="px-2 data-pressed:bg-chart-3/10 data-pressed:text-chart-3">{g}</ToggleGroupItem>)}
+        </ToggleGroup></Field>}
+      {f.showWhen && <p className="mt-2 text-muted-foreground">Pokazywane, gdy „{f.showWhen.field}” = „{f.showWhen.equals}”.</p>}
+      <Field className="mt-3 gap-1.5"><FieldLabel>Zapis danych</FieldLabel><Sel label="Zapis" size="default" disabled={dis} value={f.doNotStore ? "1" : "0"} items={[["0", "Zapisywane w bazie (eksport)"], ["1", "Tylko do wydruku raportu (RODO)"]]} onChange={(v) => set("doNotStore", v)} /></Field>
+      <H4>Podpowiedź i komunikat</H4>
+      <Field className="gap-1.5"><FieldLabel htmlFor="i-hint">Podpowiedź pod polem (opcjonalnie)</FieldLabel><Input id="i-hint" defaultValue={f.hint || ""} disabled={dis} placeholder="np. Wpisz liczbę punktów z arkusza" onBlur={(e) => e.target.value !== (f.hint || "") && set("hint", e.target.value)} /></Field>
+      {isN && <div className="mt-3"><div className="mb-1 text-[11px] text-muted-foreground">Komunikat przy błędzie (podgląd)</div><div className="border border-dashed px-2 py-1"><Err>{numError({ ...f, required: true }, String(f.max + 1000))}</Err></div></div>}
+    </div>
+  )
+}
+function Preview({ rerender }: { rerender: () => void }) {
+  const def = editV().def, fs = stepFields(def, BS.node), isB = BS.key === "b36"
+  const [vals, setVals] = useState<Record<string, any>>({}), [errs, setErrs] = useState<Record<string, string>>({})
+  let body: ReactNode
+  if (BS.node === "met") body = <>
+    <h3 className="mb-3 text-sm font-bold">Dane metryczne</h3>
+    {(FRAMES[BS.key] || []).map((fr, i) => <Card key={i} className="mb-3 gap-3"><CardHeader className="flex items-center gap-2"><span className="bg-muted px-1.5 font-mono text-[11px] text-muted-foreground">Ramka {i + 1}</span><CardTitle className="text-sm font-bold">{fr.title}</CardTitle></CardHeader>
+      <CardContent className="grid gap-4">{fr.fields.map((id) => def.metric.fields.find((x: any) => x.id === id)).filter(Boolean).map((f: any) => <div key={f.id} className={cn(def.metric.fields.indexOf(f) === BS.focus && "-mx-2 bg-primary/5 px-2 py-1 shadow-[inset_3px_0_0_var(--primary)]")}><MetricField f={f} vals={vals} onChange={(id, v) => setVals({ ...vals, [id]: v })} /></div>)}</CardContent></Card>)}
+  </>
+  else if (fs) {
+    const si = +BS.node.slice(3), st = def.form.steps[si], act = isB ? fs.filter((f) => activeField(f, BS.group)) : fs
+    body = <>
+      <h3 className="mb-2 text-sm font-bold">{st.title}</h3>
+      <Card className="gap-0 py-0">{act.map((f, i) => {
+        const hl = fs.indexOf(f) === BS.focus
+        return (
+          <div key={f.id} className={cn("grid gap-2 px-3 py-2 text-[13px]", i && "border-t", f.kind === "number" ? "grid-cols-[34px_1fr_auto]" : "grid-cols-1 sm:grid-cols-[150px_1fr]", hl && "bg-primary/5 shadow-[inset_3px_0_0_var(--primary)]")}>
+            {f.kind === "number" ? <>
+              <span className="pt-2 font-mono text-[11px] text-muted-foreground">{f.label.split(".")[0]}</span>
+              <div className="pt-1.5">{f.label.replace(/^\w+\.\s*/, "")}<Err>{errs[f.id]}</Err></div>
+              <div className="text-right"><Input inputMode="decimal" aria-label={f.label} value={vals[f.id] ?? ""} aria-invalid={!!errs[f.id] || undefined} onChange={(e) => setVals({ ...vals, [f.id]: e.target.value })} onBlur={(e) => setErrs({ ...errs, [f.id]: numError(f, e.target.value) })} className="h-8 w-24 text-right font-mono text-sm md:text-sm" /><div className="mt-0.5 font-mono text-[10.5px] text-muted-foreground">{fmt(f.min)}–{fmt(f.max)}</div></div>
+            </> : <>
+              <span className="pt-1.5 font-semibold">{f.label}</span>
+              <MetricFieldInline f={f} vals={vals} set={(v) => setVals({ ...vals, [f.id]: v })} />
+            </>}
+          </div>
+        )
+      })}</Card>
+    </>
+  } else body = <p className="text-xs text-muted-foreground">Podgląd pokazuje wybrany ekran badania. Wybierz ekran w strukturze.</p>
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2 border-b bg-muted/30 px-3 py-2">
+        <ToggleGroup value={[BS.dev]} onValueChange={(v) => { if (v[0]) { BS.dev = v[0]; rerender() } }} variant="outline" size="sm" className="bg-background">
+          <ToggleGroupItem value="desk" aria-label="Desktop"><DesktopIcon /></ToggleGroupItem><ToggleGroupItem value="mob" aria-label="Telefon 375 px"><DeviceMobileIcon /></ToggleGroupItem>
+        </ToggleGroup>
+        {isB && <Sel label="Grupa wiekowa" className="h-7 w-44 bg-background" value={BS.group} items={B36.ageGroups.map((g: any) => [g.id, `wiek ${g.from}–${g.to}`])} onChange={(v) => { BS.group = v; rerender() }} />}
+        <span className="flex items-center gap-1 text-[10.5px] text-muted-foreground"><InfoIcon />wpisz wartość, aby sprawdzić walidację</span>
+      </div>
+      <div className="flex justify-center bg-page p-4">
+        <div className={cn("w-full bg-background p-4 font-sans ring-1 ring-border", BS.dev === "mob" && "w-[375px] border-8 border-foreground/85 p-3")}>{body}</div>
+      </div>
+    </>
+  )
+}
+function MetricFieldInline({ f, vals, set }: { f: any; vals: Record<string, any>; set: (v: any) => void }) {
+  return <MetricField f={{ ...f, label: "" , hint: undefined }} vals={vals} onChange={(_, v) => set(v)} />
+}
+
+/* ---------------- other canvas views ---------------- */
+function Section({ eyebrow, title, desc, action, children }: { eyebrow: string; title: string; desc?: ReactNode; action?: ReactNode; children?: ReactNode }) {
+  return (
+    <Card className="mb-4 gap-3">
+      <CardHeader><div className="text-[10.5px] font-semibold tracking-widest text-primary uppercase">{eyebrow}</div><CardTitle className="text-base font-bold">{title}</CardTitle>{desc && <CardDescription>{desc}</CardDescription>}{action && <CardAction className="flex flex-wrap gap-1.5">{action}</CardAction>}</CardHeader>
+      {children && <CardContent>{children}</CardContent>}
+    </Card>
+  )
+}
+function InfoView() {
+  const t = T(), dis = ro()
+  return (
+    <Section eyebrow="Karta w portalu i ekran startowy" title="Informacje wstępne">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field className="gap-1.5"><FieldLabel>Skrót</FieldLabel><Input defaultValue={t.short} disabled={dis} /></Field>
+        <Field className="gap-1.5"><FieldLabel>Prefiks kodów</FieldLabel><Input defaultValue={t.prefix} disabled={dis} className="font-mono" /></Field>
+        <Field className="gap-1.5 sm:col-span-2"><FieldLabel>Pełna nazwa</FieldLabel><Input defaultValue={t.full} disabled={dis} /></Field>
+        <Field className="gap-1.5 sm:col-span-2"><FieldLabel>Opis dla diagnosty (może zawierać linki)</FieldLabel><Textarea defaultValue={t.desc} disabled={dis} /></Field>
+        <Field className="gap-1.5"><FieldLabel>Wiek</FieldLabel><Input defaultValue={t.age} disabled={dis} className="font-mono" /></Field>
+        <Field className="gap-1.5"><FieldLabel>Czas badania</FieldLabel><Input defaultValue={t.time} disabled={dis} /></Field>
+        <Field className="gap-1.5 sm:col-span-2"><FieldLabel>Baner (logo, nazwa, autorzy)</FieldLabel>{t.key === "b36" ? <img src="./b36-banner.png" alt="" className="w-full ring-1 ring-border" /> : <Button variant="outline" disabled={dis} className="w-fit"><FileArrowUpIcon data-icon="inline-start" />Wgraj baner (PNG/SVG)</Button>}</Field>
+      </div>
+    </Section>
+  )
+}
+function LogicView({ def }: { def: any }) {
+  const t = T(), [, re] = useState(0)
+  if (!(def.steps || []).length) return (
+    <Section eyebrow="Wynik" title="Logika i normy" desc={BS.key === "dkcp" ? "DKCP nie liczy STEN: raport powstaje ze słownika i Tabeli B (wynik B → klasa)." : "Brak logiki. Wgraj plik logiki i tabele norm."} action={<><Button variant="outline" size="sm"><DownloadSimpleIcon data-icon="inline-start" />Pobierz plik logiki</Button><Button variant="outline" size="sm" disabled={ro()}><FileArrowUpIcon data-icon="inline-start" />Wgraj nową wersję</Button></>}>
+      <Table><TableHeader><TableRow><TableHead className={th}>Plik</TableHead><TableHead className={th}>Zawartość</TableHead><TableHead /></TableRow></TableHeader><TableBody>
+        <TableRow><TableCell>tabela-B.xlsx</TableCell><TableCell className="whitespace-normal">B 0–150 → 19 przedziałów → fraza o klasie</TableCell><TableCell className="text-right"><Button size="xs" variant="outline"><DownloadSimpleIcon />Pobierz</Button></TableCell></TableRow>
+        <TableRow><TableCell>slownik-DKCP.xlsx</TableCell><TableCell className="whitespace-normal">teksty A–W, wersje: dziewczynka / chłopiec</TableCell><TableCell className="text-right"><Button size="xs" variant="outline"><DownloadSimpleIcon />Pobierz</Button></TableCell></TableRow>
+      </TableBody></Table>
+    </Section>
+  )
+  const kinds: Record<string, string> = { T: "Normy testów (Ws → STEN)", Z: "Normy skal (suma STEN → STEN)", O: "Normy obszarów (suma STEN → STEN)" }
+  const flow: [string, string, string][] = [["Wyniki surowe", "25 testów, 10 grup wiekowych", "var(--chart-5)"], ["STEN testów", "N_T · T1–T24, T7a/T7b", "var(--chart-1)"], ["Skale", "sumy STEN → N_Z · 13 skal", "var(--chart-2)"], ["Obszary", "sumy → N_O · 4 obszary", "var(--chart-3)"], ["Przedziały ufności", "N_PU · 90% i 95%", "var(--chart-4)"]]
+  return (<>
+    <Section eyebrow="Wynik" title="Logika i normy" desc="Logika to dane (opis kroków obliczeń + tabele norm Pracowni). Bez edytora formuł — plik można pobrać, poprawić u siebie i wgrać jako nową wersję."
+      action={<><Button variant="outline" size="sm" onClick={() => dl(`logika-b36-v${editV().n}.json`, JSON.stringify({ ageGroups: def.ageGroups, steps: def.steps, indicators: def.indicators }, null, 2))}><DownloadSimpleIcon data-icon="inline-start" />Pobierz plik logiki</Button><Button variant="outline" size="sm" disabled={ro()} onClick={() => toast.info("Wgrano nową wersję logiki (prototyp)", { description: "Uruchom porównanie wyników." })}><FileArrowUpIcon data-icon="inline-start" />Wgraj nową wersję</Button></>}>
+      <div className="flex flex-wrap items-stretch gap-2">{flow.map(([a, b, c], i) => <div key={a} className="contents"><div className="min-w-36 flex-1 border border-t-[3px] bg-background px-3 py-2.5" style={{ borderTopColor: c }}><b className="text-xs">{a}</b><div className="text-[11px] text-muted-foreground">{b}</div></div>{i < flow.length - 1 && <ArrowRightIcon className="self-center text-muted-foreground" />}</div>)}</div>
+    </Section>
+    <Section eyebrow="Historia" title="Wersje logiki" action={<Button size="sm" variant="outline" onClick={() => { const a = runCases(activeVersion(t)!.def), b = runCases(editV().def); const diff: string[] = []; a.forEach((x, i) => { if (JSON.stringify(x.r?.values) !== JSON.stringify(b[i].r?.values)) diff.push(x.c.id) }); BS.cmpRun = { same: CASES.length - diff.length, diff }; re((v) => v + 1) }}>Porównaj wyniki: v{activeVersion(t)!.n} ↔ v{editV().n}</Button>}>
+      <Table><TableHeader><TableRow><TableHead className={th}>Wersja</TableHead><TableHead className={th}>Wgrano</TableHead><TableHead className={th}>Status</TableHead><TableHead /></TableRow></TableHeader>
+        <TableBody>{t.versions.map((v) => <TableRow key={v.n}><TableCell>logika v{v.n}</TableCell><TableCell>{v.date}</TableCell><TableCell><VerBadge s={v.status} /></TableCell><TableCell className="text-right"><Button size="xs" variant="outline" onClick={() => dl(`logika-b36-v${v.n}.json`, "{}")}><DownloadSimpleIcon />Pobierz</Button></TableCell></TableRow>)}</TableBody></Table>
+      {BS.cmpRun && <p className={cn("mt-3 flex items-center gap-1.5 text-xs animate-in fade-in-0", BS.cmpRun.diff.length ? "text-warning" : "text-success")}>{BS.cmpRun.diff.length ? <WarningIcon weight="fill" /> : <CheckCircleIcon weight="fill" />}Porównanie na {CASES.length} przypadkach: <b>{BS.cmpRun.same}/{CASES.length} identycznych</b>{BS.cmpRun.diff.length > 0 && ` · różnice: ${BS.cmpRun.diff.join(", ")}`}</p>}
+    </Section>
+    <Section eyebrow="Dane Pracowni" title="Tabele norm">
+      <Table><TableHeader><TableRow><TableHead className={th}>Tabela</TableHead><TableHead className={th}>Rodzaj</TableHead><TableHead className={cn(th, "text-right")}>Grup wiekowych</TableHead><TableHead /></TableRow></TableHeader>
+        <TableBody>{Object.entries(TABLES.norm).map(([k, v]: any) => <TableRow key={k}><TableCell className="font-semibold">{k}</TableCell><TableCell>{kinds[k[0]]}</TableCell><TableCell className="text-right">{Object.keys(v.g).length}</TableCell><TableCell className="text-right"><Button size="xs" variant="ghost" onClick={() => dl(k + ".json", JSON.stringify(v, null, 1))}><DownloadSimpleIcon />Pobierz</Button></TableCell></TableRow>)}
+          <TableRow><TableCell className="font-semibold">N_PU</TableCell><TableCell>Przedziały ufności 90% / 95%</TableCell><TableCell className="text-right">10</TableCell><TableCell className="text-right"><Button size="xs" variant="ghost" onClick={() => dl("N_PU.json", JSON.stringify(TABLES.pu, null, 1))}><DownloadSimpleIcon />Pobierz</Button></TableCell></TableRow>
+        </TableBody></Table>
+    </Section>
+  </>)
+}
+function CasesView() {
+  const [, re] = useState(0)
+  if (BS.key !== "b36") return <Section eyebrow="Kontrola jakości" title="Przypadki testowe" desc="Dla DKCP przypadki to „odpowiedzi A–W → oczekiwany tekst raportu” (8 przypadków z kalkulatora Pracowni)." />
+  const res = BS.casesRun, ok = res ? res.filter((x: any) => x.ok).length : 0
+  return (
+    <Section eyebrow="Kontrola jakości" title="Przypadki testowe" desc="Wypełnione arkusze z wynikami policzonymi przez Pracownię (kalkulator B3/6 v.07). Uruchamiane automatycznie przed każdą publikacją."
+      action={<><Button variant="outline" size="sm"><FileArrowUpIcon data-icon="inline-start" />Wgraj przypadki</Button><Button size="sm" onClick={() => { BS.casesRun = runCases(editV().def); re((x) => x + 1); const n = BS.casesRun.filter((x: any) => x.ok).length; (n === CASES.length ? toast.success : toast.error)(`${n}/${CASES.length} przypadków zgodnych`) }}><PlayIcon data-icon="inline-start" />Uruchom wszystkie</Button></>}>
+      {res && <div className={cn("mb-3 flex items-center gap-3 border border-l-[3px] px-3 py-2 text-xs animate-in fade-in-0", ok === res.length ? "border-l-success bg-success/5" : "border-l-destructive bg-destructive/5")}>
+        <div className="relative h-2 w-40 overflow-hidden bg-muted"><div className={cn("absolute inset-y-0 left-0", ok === res.length ? "bg-success" : "bg-destructive")} style={{ width: `${(ok / res.length) * 100}%` }} /></div>
+        <b className={ok === res.length ? "text-success" : "text-destructive"}>{ok}/{res.length} zgodnych</b><span className="text-muted-foreground">obliczone silnikiem na tabelach norm klienta · {nowHM()}</span></div>}
+      <Table><TableHeader><TableRow><TableHead className={th}>Przypadek</TableHead><TableHead className={th}>Wiek</TableHead><TableHead className={th}>Grupa norm</TableHead><TableHead className={th}>Oczekiwane obszary</TableHead><TableHead className={th}>Wynik</TableHead></TableRow></TableHeader>
+        <TableBody>{CASES.map((c, i) => { const x = res?.[i], e = c.expected.areas
+          return <TableRow key={c.id}><TableCell className="font-semibold">{c.id}</TableCell><TableCell>{c.expected.age}</TableCell><TableCell>{x?.r ? `${x.r.group.from}–${x.r.group.to}` : "–"}</TableCell>
+            <TableCell><span className="flex gap-1">{AREAS.map((a) => { const v = e[a.label]; return <span key={a.key} title={a.label} className="inline-grid w-6 place-items-center text-[11px] font-bold text-white" style={{ background: v == null ? "var(--muted-foreground)" : a.color, opacity: v == null ? 0.3 : 0.45 + (v / 10) * 0.55 }}>{v ?? "–"}</span> })}</span></TableCell>
+            <TableCell>{!x ? <span className="text-muted-foreground">—</span> : x.ok ? <Badge className="bg-success/10 text-success"><CheckCircleIcon weight="fill" />zgodny</Badge> : <Badge variant="destructive"><WarningCircleIcon weight="fill" />{x.diffs.slice(0, 2).join("; ")}</Badge>}</TableCell></TableRow> })}</TableBody></Table>
+    </Section>
+  )
+}
+function VizView({ def }: { def: any }) {
+  const isB = BS.key === "b36", dis = ro()
+  const items = ["Baner narzędzia", "Komunikat w ramce (odpowiedzialność diagnosty)", "Podsumowanie metryczki: Osoba badana (pole do wpisania ręcznie), data urodzenia, data badania, wiek, płeć, kod", ...(isB ? ["Profil obszarów (STEN + przedziały ufności 90% i 95%)", "Profil skal pogrupowany według obszarów", "Tabela wyników z oznaczeniem mocnych i słabszych stron", "Wyniki testów (Ws → STEN)"] : ["Tabela B: wynik B → poziom klasy"]), "Opis wyników ze słownika (wersje: dziewczynka / chłopiec)", ...(isB ? ["Zalecenia"] : [])]
+  let chart: ReactNode = null
+  if (isB) { const c = CASES[6], a = ageOf(c.input.birthDate, c.input.examDate)!, r = calculate(def, TABLES, caseAnswers(c), a.months)
+    if (r.ok) chart = <div className="mt-4"><div className="overflow-x-auto ring-1 ring-border"><StenChart title="Profil skal" colW={64} groups={AREAS.map((ar) => ({ label: ar.label, n: ar.scales.length, color: ar.color }))} items={AREAS.flatMap((ar) => ar.scales.map((k) => { const row = B36.resultsTable.find((x: any) => x.indicator === k); return r.inactive.has(k) ? { label: row.label, inactive: true, group: ar.key, color: ar.color } : { label: row.label, v: r.values[k], ci: r.intervals["pu_" + k], group: ar.key, color: ar.color } }))} /></div><p className="mt-1.5 text-[11px] text-muted-foreground">Podgląd na danych przykładu b36-07. Kolory obszarów = <code>--chart-1..4</code> z motywu.</p></div> }
+  return (
+    <Section eyebrow="Ekran wyniku · PDF · e-mail" title="Wynik i raport" desc="Gotowe szablony (bez edytora wykresów). Ten sam raport na ekranie, w PDF i w e-mailu.">
+      <div className="grid gap-6 sm:grid-cols-2">
+        <div className="grid gap-2"><span className="text-xs font-semibold">Elementy raportu</span>{items.map((x) => <Label key={x} className="items-start gap-2 font-normal leading-snug"><Checkbox defaultChecked disabled={dis} />{x}</Label>)}</div>
+        <div className="text-xs leading-relaxed"><span className="font-semibold">Zasady</span>
+          <ul className="mt-2 grid gap-1.5 text-muted-foreground">
+            <li>Skale nieprzeprowadzane w danym wieku: „–”, na wykresie bez łączenia linii.</li>
+            <li>Poziomy STEN: 1–2 niski · 3–4 poniżej przeciętnej · 5–6 przeciętny · 7–8 powyżej przeciętnej · 9–10 wysoki.</li>
+            <li><Badge className="bg-success/10 text-success">mocna strona</Badge> STEN ≥ 7 · <Badge className="bg-warning/10 text-warning">słabsza strona</Badge> STEN ≤ 3 <i>(do potwierdzenia przez Pracownię)</i></li>
+            <li>PDF: <code>raport_&#123;kod&#125;.pdf</code> · nadawca e-mail: <code>wyniki@pracowniatestow.pl</code></li>
+          </ul></div>
+      </div>
+      {chart}
+    </Section>
+  )
+}
+function MsgView() {
+  const dis = ro()
+  const m: [string, string][] = [["Formularz niekompletny", MSG.form], ["Błędny lub zużyty kod", MSG.code], ["Wiek poza zakresem", MSG.age], ["Potwierdzenie przed przejściem dalej", MSG.confirm], ["Nie wszystkie pozycje", MSG.partial], ["Wyniki poza zakresem", MSG.scores], ["Pod polem liczbowym (szablon)", "Wpisz liczbę od {min} do {max}. Dozwolone wartości co {krok}."]]
+  return (
+    <Section eyebrow="Walidacja" title="Komunikaty walidacji" desc="Teksty ze specyfikacji Pracowni. Komunikat pod polem pojawia się po wyjściu z pola i mówi, jak poprawić wartość.">
+      <div className="grid gap-4 sm:grid-cols-2">{m.map(([l, v]) => <Field key={l} className="gap-1.5"><FieldLabel>{l}</FieldLabel><Textarea defaultValue={v} disabled={dis} className="min-h-16" /></Field>)}</div>
+    </Section>
+  )
+}
+function VerBadge({ s }: { s: string }) {
+  return s === "Aktywna" ? <Badge className="bg-success/10 text-success"><span className="size-1.5 rounded-full bg-success" />Aktywna</Badge> : s === "Szkic" ? <Badge variant="outline" className="border-dashed text-primary">Szkic</Badge> : <Badge variant="outline" className="text-muted-foreground"><ArchiveIcon />Archiwalna</Badge>
+}
+function VerView() {
+  const t: Tool = T(), [, re] = useState(0)
+  return (<>
+    <Section eyebrow="Publikacja" title="Wersje, status i kody" desc="Aktywna jest zawsze jedna wersja. Nowa wersja powstaje jako kopia aktywnej i jest szkicem — niewidocznym dla diagnostów do czasu publikacji. Starszą wersję można przejrzeć i przywrócić do pracy."
+      action={!draftVersion(t) && <Button size="sm" onClick={newDraft}><PlusIcon data-icon="inline-start" />Nowa wersja (szkic) z v{activeVersion(t)?.n}</Button>}>
+      <Table><TableHeader><TableRow><TableHead className={th}>Wersja</TableHead><TableHead className={th}>Status</TableHead><TableHead className={th}>Data</TableHead><TableHead className={cn(th, "text-right")}>Badania</TableHead><TableHead className={th}>Wyniki</TableHead><TableHead /></TableRow></TableHeader>
+        <TableBody>{t.versions.slice().reverse().map((v) => (
+          <TableRow key={v.n} className={cn(v.status === "Archiwalna" && "text-muted-foreground", editV() === v && "bg-primary/5")}>
+            <TableCell className="font-bold text-foreground">v{v.n}</TableCell><TableCell><VerBadge s={v.status} /></TableCell><TableCell>{v.date}</TableCell>
+            <TableCell className="text-right">{EXAMS.filter((e) => e.tool === t.key && e.ver === v.n).length}</TableCell>
+            <TableCell className="text-[11px]">{v.status === "Szkic" ? "tylko badania testowe" : "przypięte do v" + v.n}</TableCell>
+            <TableCell className="space-x-1 text-right">
+              <Button size="xs" variant="ghost" onClick={() => viewVer(v.n)}>{v.status === "Szkic" ? <><PencilSimpleIcon />Edytuj</> : <><EyeIcon />Podgląd</>}</Button>
+              {v.status === "Archiwalna" && <Button size="xs" variant="outline" className="border-warning/40 text-warning hover:bg-warning/10 hover:text-warning" onClick={() => restoreVer(v.n)}><ArrowArcLeftIcon />Przywróć do pracy</Button>}
+            </TableCell>
+          </TableRow>
+        ))}</TableBody></Table>
+      {t.log.length > 0 && <>
+        <Separator className="my-4" />
+        <div className="mb-2 text-xs font-semibold">Historia publikacji</div>
+        <ol className="grid gap-0 border-l pl-4">{t.log.map((l, i) => <li key={i} className="relative py-1.5 text-xs before:absolute before:top-3 before:-left-[21px] before:size-2 before:rounded-full before:bg-primary"><span className="mr-2 font-mono text-[11px] text-muted-foreground">{l.at}</span>{l.txt}<span className="ml-2 text-[11px] text-muted-foreground">{l.who}</span></li>)}</ol>
+      </>}
+    </Section>
+    <Section eyebrow="Portal i kody" title="Status narzędzia">
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Field className="gap-1.5"><FieldLabel>Status w portalu</FieldLabel><Sel label="Status" size="default" value={t.status} items={[["Aktywne", "Aktywne"], ["Prace techniczne", "Prace techniczne"], ["Szkic", "Szkic"]]} onChange={(v) => { t.status = v; bump(); re((x) => x + 1); toast(`Status: ${v}`) }} /><Hint>„Prace techniczne”: karta widoczna, badania wstrzymane.</Hint></Field>
+        <Field className="gap-1.5"><FieldLabel htmlFor="vp">Prefiks kodów</FieldLabel><Input id="vp" defaultValue={t.prefix} className="font-mono" onBlur={(e) => { t.prefix = e.target.value.trim().toUpperCase(); bump() }} /><Hint>np. DG10, SB5, B36</Hint></Field>
+        <Field className="gap-1.5"><FieldLabel>Liczba cyfr w kodzie</FieldLabel><Sel label="Cyfry" size="default" value={String(t.digits)} items={[9, 10, 11, 12].map((d) => [String(d), String(d)])} onChange={(v) => { t.digits = +v; bump(); re((x) => x + 1) }} /><Hint>Pojemność: {(10 ** t.digits).toLocaleString("pl-PL")} kodów</Hint></Field>
+      </div>
+    </Section>
+  </>)
+}

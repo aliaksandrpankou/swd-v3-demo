@@ -1,10 +1,17 @@
-# SWD v3 — prototyp (07.12.2026)
+# SWD v3 — prototyp
 
-Statyczny prototyp: portal diagnosty (B3/6, DKCP) i panel administratora. Dane przykładowe, bez backendu; stan żyje w pamięci przeglądarki i znika po odświeżeniu.
+Klikalny prototyp Systemu Wsparcia Diagnosty (Pracownia Testów Psychologicznych i Pedagogicznych): portal diagnosty (B3/6, DKCP) i panel administratora. Dane przykładowe, bez backendu — stan żyje w pamięci przeglądarki.
 
-- `index.html` — punkt wejścia (routing po `#/…`).
-- `js/data.js` — definicja B3/6, tabele norm, 10 przypadków testowych, DKCP.
-- `js/engine.js` — obliczenia B3/6 (ta sama logika co w aplikacji; 10/10 przypadków zgodnych).
-- `js/core.js`, `portal.js`, `results.js`, `admin.js` — interfejs.
+- Stos jak w aplikacji: React 19, Tailwind 4, shadcn/ui (styl `base-lyra`, Base UI, ikony Phosphor) — komponenty skopiowane 1:1 z `pracownia/components/ui`.
+- Obliczenia B3/6 na prawdziwych tabelach norm klienta: 10/10 przypadków testowych zgodnych.
+- Dostęp chroniony prostym hasłem (tylko przed przypadkowymi osobami — to nie jest zabezpieczenie danych).
 
-GitHub Pages: wgraj zawartość folderu do repozytorium, Settings → Pages → branch `main`, folder `/ (root)`.
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm run typecheck
+npm run build      # -> dist/
+```
+
+Publikacja: push do `main` → GitHub Actions buduje i publikuje na GitHub Pages
+(jednorazowo: Settings → Pages → Source: „GitHub Actions”).

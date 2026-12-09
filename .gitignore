@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.idea/
+*.log
+.DS_Store
+_to_delete/
+kb/Kody SWD.xls
+kb/Pracownia 07_12_2026.md
+kb/
