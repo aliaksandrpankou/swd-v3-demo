@@ -3,7 +3,7 @@ import { LockSimpleIcon } from "@phosphor-icons/react"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Button } from "@/components/ui/button"
-import { CASES, go } from "@/lib/model"
+import { go } from "@/lib/model"
 import { X, fillExample } from "@/portal/exam"
 import { lockAgain } from "./Gate"
 
@@ -11,7 +11,8 @@ const TG = "border-white/20 bg-transparent px-2.5 text-xs text-white/70 hover:bg
 export function Bar({ admin }: { admin: boolean }) {
   const E = X.exam
   const inExam = !admin && !!E && location.hash.includes("/badanie") && E.step < E.steps.length - 1
-  const items = E?.tool === "dkcp" ? [{ value: "pdj-02", label: "przykład DKCP (pdj-02)" }] : CASES.map((c) => ({ value: c.id, label: `${c.id} · wiek ${c.expected.age}` }))
+  const items = E?.tool === "dkcp" ? [{ value: "pdj-02", label: "przykład DKCP (pdj-02)" }]
+    : (E?.data?.cases ?? []).map((c) => ({ value: c.id, label: `${c.id} · wiek ${String(c.expected.age ?? "")} · ${c.input.sex === "Kobieta" ? "K" : "M"}` }))
   return (
     <div className="flex h-10 shrink-0 items-center gap-3 overflow-hidden bg-[oklch(0.2_0.03_262)] px-3.5 font-mono text-xs whitespace-nowrap text-white">
       <b>Prototyp SWD v3</b>

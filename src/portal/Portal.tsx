@@ -14,7 +14,11 @@ import { confirm } from "@/components/confirm"
 import { DISC, MSG } from "@/lib/content"
 import { DKCP_EXCLUSIVE, FRAMES, ORDER, TOOLS, activeVersion, bump, fmt, go, numError, type Tool } from "@/lib/model"
 import { MetricField, Err, Hint } from "./fields"
-import { X, acceptCode, activeTests, advance, checkMetric, computeB36, currentAge, dkcpErrors, saveExam, scoreErrors, startExam, visible, type ExamState } from "./exam"
+import { X, acceptCode, advance, checkMetric, computeB36, currentAge, dkcpErrors, saveExam, startExam, visible, type ExamState } from "./exam"
+import { ageRangeText, b36Steps, checkStep, inactiveTests, numberError } from "@/lib/b36"
+import { useToolData } from "@/lib/use-tool-data"
+import type { AnswerItem } from "@/domain/tool-definition"
+import { ageGroupFor } from "@/domain/age"
 import { B36Result, DkcpResult } from "./Result"
 import { cn } from "cn"
 
@@ -100,7 +104,9 @@ export function PortalHome() {
 
 /* ---------------- tool intro ---------------- */
 export function ToolIntro({ k }: { k: string }) {
-  const t = TOOLS[k]; if (!t) return <p>Nie znaleziono narzędzia.</p>
+  const t = TOOLS[k]
+  const { data } = useToolData("b3-6") // B3/6 data start loading while the diagnostician reads the intro
+  if (!t) return <p>Nie znaleziono narzędzia.</p>
   return (
     <div className="mx-auto max-w-3xl animate-in fade-in-0">
       <Banner t={t} /><Disclaimer />
@@ -112,7 +118,7 @@ export function ToolIntro({ k }: { k: string }) {
         ))}
       </div>
       <Notice tone="warning">Kod jest jednorazowy. Po jego zaakceptowaniu nie wracaj w przeglądarce do poprzedniej strony — wprowadzone dane zostaną utracone.</Notice>
-      <Button size="lg" className="mt-6 h-10 px-5 text-sm" onClick={() => { startExam(k); go(`#/t/${k}/badanie`) }}>Rozpocznij badanie <ArrowRightIcon data-icon="inline-end" /></Button>
+      <Button size="lg" className="mt-6 h-10 px-5 text-sm" onClick={() => { startExam(k, { data: k === "b36" ? data ?? undefined : undefined }); go(`#/t/${k}/badanie`) }}>Rozpocznij badanie <ArrowRightIcon data-icon="inline-end" /></Button>
     </div>
   )
 }
@@ -134,7 +140,10 @@ function Stepper({ E }: { E: ExamState }) {
   )
 }
 export function ExamView({ k }: { k: string }) {
-  if (!X.exam || X.exam.tool !== k) startExam(k)
+  const { data, error, retry } = useToolData("b3-6")
+  if (k === "b36" && !data) return <DataLoading error={error} retry={retry} />
+  const tData = k === "b36" ? data! : undefined
+  if (!X.exam || X.exam.tool !== k || X.exam.data !== tData) startExam(k, { data: tData, quiet: true })
   const E = X.exam!, t = TOOLS[E.tool], last = E.step === E.steps.length - 1
   let inner: ReactNode
   if (E.step === 0) inner = <MetricStep E={E} />
@@ -151,6 +160,13 @@ export function ExamView({ k }: { k: string }) {
       </div>
       <Stepper E={E} />
       <div key={E.step} className="animate-in fade-in-0 slide-in-from-bottom-1">{inner}</div>
+    </div>
+  )
+}
+function DataLoading({ error, retry }: { error: string | null; retry: () => void }) {
+  return (
+    <div className="mx-auto max-w-3xl py-16 text-center text-muted-foreground" aria-live="polite">
+      {error ? <Notice tone="destructive">Nie udało się wczytać danych narzędzia: {error} <Button variant="link" size="sm" onClick={retry}>Spróbuj ponownie</Button></Notice> : <span className="animate-pulse">Wczytywanie narzędzia…</span>}
     </div>
   )
 }
@@ -175,7 +191,8 @@ const lead = "mb-4 max-w-2xl text-[13.5px] leading-relaxed text-muted-foreground
 function MetricStep({ E }: { E: ExamState }) {
   const byId = Object.fromEntries(E.def.metric.fields.map((f: any) => [f.id, f]))
   const { age, group } = currentAge(E)
-  const set = (id: string, v: any) => { E.metric[id] = v; if (E.showErr) delete E.errs[id]; bump() }
+  const set = (id: string, v: any) => { E.metric[id] = v; if (E.showErr) { delete E.errs[id]; if (id === "birthDate" || id === "examinationDate") delete E.errs.age }; bump() }
+  const range = E.data ? ageRangeText(E.def) : TOOLS[E.tool].age
   const tool = TOOLS[E.tool]
   const frames = FRAMES[E.tool] || [{ title: "Osoba badana", fields: E.def.metric.fields.map((f: any) => f.id), age: true }]
   const frameDone = (fr: any) => fr.fields.map((id: string) => byId[id]).filter((f: any) => f && visible(f, E.metric) && f.required !== false).every((f: any) => { const v = E.metric[f.id]; return v != null && v !== "" && !(Array.isArray(v) && !v.length) })
@@ -183,7 +200,7 @@ function MetricStep({ E }: { E: ExamState }) {
   const onNext = () => {
     const { errs, age: a, c } = checkMetric(E); E.errs = errs; E.showErr = true
     if (Object.keys(errs).length) { bump(); setTimeout(() => (document.querySelector('[aria-invalid="true"]') as HTMLElement | null)?.focus(), 30); return }
-    acceptCode(E, c!, a); advance()
+    acceptCode(E, c!, { months: a!.months, text: a!.text }); advance()
   }
   return (
     <>
@@ -191,7 +208,7 @@ function MetricStep({ E }: { E: ExamState }) {
       {E.showErr && Object.keys(E.errs).length > 0 && <div className="mb-4"><Notice tone="destructive"><b>Błędnie uzupełniony formularz!</b> Nie wszystkie pola zostały prawidłowo uzupełnione. Prosimy uzupełnić brakujące dane lub poprawić ewentualne błędy.</Notice></div>}
       <div className="flex flex-col gap-3.5">
         {frames.map((fr, i) => {
-          const ok = frameDone(fr), bad = E.showErr && fr.fields.some((id) => E.errs[id])
+          const ok = frameDone(fr), bad = E.showErr && (fr.fields.some((id) => E.errs[id]) || (!!fr.age && !!E.errs.age))
           return (
             <Card key={fr.title} className={cn("gap-3 transition-shadow focus-within:ring-2 focus-within:ring-primary/30", bad && "ring-destructive/30")}>
               <CardHeader className="flex items-center gap-2">
@@ -208,7 +225,7 @@ function MetricStep({ E }: { E: ExamState }) {
                     <span className="text-muted-foreground">Wiek w dniu badania:</span>
                     <b className={cn("font-mono text-xl", age ? (group ? "text-primary" : "text-destructive") : "text-muted-foreground/50")}>{age ? age.text : "–"}</b>
                     <span className="text-xs text-muted-foreground/80">lata;ukończone miesiące · liczony automatycznie</span>
-                    {age && !group && <span className="w-full text-xs font-semibold text-destructive">UWAGA: wiek osoby badanej jest poza zakresem wiekowym narzędzia ({tool.age})!</span>}
+                    {age && !group && <span className="w-full text-xs font-semibold text-destructive">UWAGA: wiek osoby badanej jest poza zakresem wiekowym narzędzia ({range})!</span>}
                   </div>
                 )}
               </CardContent>
@@ -240,34 +257,40 @@ function MetricStep({ E }: { E: ExamState }) {
   )
 }
 
-/* step 2 (B3/6): behaviour during the examination */
+/* step 2 (B3/6): behaviour during the examination — the "observations" step of the definition */
+function currentGroup(E: ExamState) { const g = ageGroupFor(E.accepted!.demographics.age, E.def.ageGroups as { id: string; from: string; to: string }[]); return g.ok ? g.group : E.def.ageGroups[0] }
+function stepsOf(E: ExamState) { return b36Steps(E.def, currentGroup(E).id) }
+const choiceLabel = (item: AnswerItem, v: string) => (item.kind !== "number" && item.optionLabels?.[v]) || v
 function ObsStep({ E }: { E: ExamState }) {
-  const st = E.def.form.steps[0], fields: any[] = st.fields
-  const filled = fields.filter((f) => E.obs[f.id]).length
-  const miss = E.showErr ? fields.filter((f) => !E.obs[f.id]).map((f) => f.id) : []
+  const st = stepsOf(E).find((s) => s.id === "observations")!
+  const items = st.items.filter((i) => i.kind === "single")
+  const filled = items.filter((f) => E.obs[f.id]).length
+  const miss = E.showErr ? items.filter((f) => !E.obs[f.id]).map((f) => f.id) : []
   const onNext = () => {
-    if (filled === 0) return confirm({ title: st.emptyMessage, icon: <InfoIcon />, cancel: "Chcę sprawdzić dane", ok: "Rozumiem, idź dalej", onOk: () => { E.skipObs = true; advance() } })
-    if (filled < fields.length) {
+    const r = checkStep(st, E.obs)
+    if (r.status === "empty") return confirm({ title: st.emptyMessage ?? MSG.empty, icon: <InfoIcon />, cancel: "Chcę sprawdzić dane", ok: "Rozumiem, idź dalej", onOk: () => { E.obs = {}; E.skipObs = true; advance() } })
+    if (r.status === "incomplete") {
       E.showErr = true; bump()
-      return confirm({ title: MSG.partial, icon: <WarningIcon />, tone: "warning", body: <>Brakuje: <b className="text-foreground">{fields.filter((f) => !E.obs[f.id]).map((f) => f.label).join(", ")}</b>. Te pozycje nie pojawią się w opisie.</>, cancel: "Chcę sprawdzić dane", ok: "Rozumiem, idź dalej", onOk: advance })
+      return confirm({ title: MSG.partial, icon: <WarningIcon />, tone: "warning", body: <>Brakuje: <b className="text-foreground">{items.filter((f) => r.missing.includes(f.id)).map((f) => f.label).join(", ")}</b>. Uzupełnij wszystkie pozycje albo kliknij „Pomiń”.</>, cancel: "Chcę sprawdzić dane" })
     }
-    confirm({ title: MSG.confirm, icon: <ShieldWarningIcon />, cancel: "Chcę sprawdzić dane", ok: "Rozumiem, idź dalej", onOk: advance })
+    if (r.status !== "ok") return
+    confirm({ title: MSG.confirm, icon: <ShieldWarningIcon />, cancel: "Chcę sprawdzić dane", ok: "Rozumiem, idź dalej", onOk: () => { E.skipObs = false; advance() } })
   }
   return (
     <>
-      <p className={lead}><b>{st.title}.</b> Zaznacz, jak funkcjonowała osoba badana podczas sesji diagnostycznej. Odpowiednie opisy pojawią się w generowanym opisie wyników. Jeśli nie chcesz tworzyć tych opisów, kliknij „Pomiń”.</p>
+      <p className={lead}><b>{st.title}.</b> Zaznacz, jak funkcjonowała osoba badana podczas sesji diagnostycznej. Odpowiednie opisy pojawią się w generowanym opisie wyników. Po uzupełnieniu wszystkich pozycji kliknij „Dalej”. Jeśli nie chcesz, aby System Wsparcia Diagnosty stworzył opisy zachowania osoby badanej podczas badania, kliknij „Pomiń”.</p>
       <Card className="gap-0 py-0">
-        {fields.map((f, i) => {
+        {items.map((f, i) => {
           const set = !!E.obs[f.id], bad = miss.includes(f.id)
           return (
-            <div key={f.id} className={cn("grid gap-x-4 gap-y-1 px-4 py-2.5 transition-colors sm:grid-cols-[210px_1fr]", i && "border-t", bad && "bg-destructive/5 shadow-[inset_3px_0_0_var(--destructive)]", !bad && "hover:bg-muted/40")}>
+            <div key={f.id} data-missing={bad || undefined} className={cn("grid gap-x-4 gap-y-1 px-4 py-2.5 transition-colors sm:grid-cols-[190px_1fr]", i && "border-t", bad && "bg-destructive/5 shadow-[inset_3px_0_0_var(--destructive)]", !bad && "hover:bg-muted/40")}>
               <div id={"o-" + f.id} className={cn("flex items-center gap-1.5 pt-1.5 text-[13px] font-semibold", set ? "text-foreground" : "text-foreground/70")}>
                 {set ? <CheckIcon weight="bold" className="size-3.5 text-success" /> : <span className="size-3.5" />}{f.label}
               </div>
               <RadioGroup aria-labelledby={"o-" + f.id} value={E.obs[f.id] ?? ""} onValueChange={(v) => { E.obs[f.id] = v as string; bump() }} className="flex flex-wrap gap-x-3 gap-y-0">
-                {f.options.map((o: any) => (
-                  <Label key={o.value} className="cursor-pointer gap-2 px-2 py-1.5 text-[13px] font-normal text-foreground/70 transition-colors hover:bg-muted hover:text-foreground has-data-checked:bg-primary/5 has-data-checked:font-semibold has-data-checked:text-primary">
-                    <RadioGroupItem value={o.value} />{o.label}
+                {f.kind === "single" && f.options.map((o) => (
+                  <Label key={o} className="cursor-pointer gap-2 px-2 py-1.5 text-[13px] font-normal whitespace-nowrap text-foreground/70 transition-colors hover:bg-muted hover:text-foreground has-data-checked:bg-primary/5 has-data-checked:font-semibold has-data-checked:text-primary">
+                    <RadioGroupItem value={o} />{choiceLabel(f, o)}
                   </Label>
                 ))}
               </RadioGroup>
@@ -275,29 +298,38 @@ function ObsStep({ E }: { E: ExamState }) {
           )
         })}
       </Card>
-      <Actions left={<Progress done={filled} total={fields.length} label="Uzupełniono" />}>
-        <Button variant="outline" size="lg" className="h-10 text-sm" onClick={() => confirm({ title: st.skipMessage, icon: <InfoIcon />, cancel: "Chcę wprowadzić dane", ok: "Rozumiem, idź dalej", onOk: () => { E.obs = {}; E.skipObs = true; advance() } })}>Pomiń</Button>
+      <Actions left={<Progress done={filled} total={items.length} label="Uzupełniono" />}>
+        <Button variant="outline" size="lg" className="h-10 text-sm" onClick={() => confirm({ title: st.skipMessage ?? MSG.skip, icon: <InfoIcon />, cancel: "Chcę wprowadzić dane", ok: "Rozumiem, idź dalej", onOk: () => { E.obs = {}; E.skipObs = true; advance() } })}>Pomiń</Button>
         <NextBtn onClick={onNext} />
       </Actions>
     </>
   )
 }
 
-/* step 3 (B3/6): raw scores */
+/* step 3 (B3/6): raw scores — the "tests" step of the definition, only the fields active for the age group */
 function ScoresStep({ E }: { E: ExamState }) {
-  const { act, off, g, age } = activeTests(E)
-  const filled = act.filter((f) => E.raw[f.id] != null && String(E.raw[f.id]).trim() !== "" && !numError(f, E.raw[f.id])).length
+  const st = stepsOf(E).find((s) => s.id === "tests")!
+  const g = currentGroup(E), off = inactiveTests(E.def, g.id)
+  const filled = st.items.filter((f) => String(E.raw[f.id] ?? "").trim() !== "" && !numberError(f, E.raw[f.id])).length
   const nErr = Object.values(E.errs).filter(Boolean).length
+  const focusFirst = () => setTimeout(() => (document.querySelector('[aria-invalid="true"]') as HTMLElement | null)?.focus(), 30)
   const onNext = () => {
-    E.errs = scoreErrors(E); E.showErr = true
-    if (Object.keys(E.errs).length) { bump(); setTimeout(() => (document.querySelector('[aria-invalid="true"]') as HTMLElement | null)?.focus(), 30); return }
+    const r = checkStep(st, E.raw)
+    E.showErr = true
+    E.errs = {}
+    if (r.status === "empty" || r.status === "incomplete" || r.status === "out-of-range") {
+      for (const f of st.items) { const m = numberError(f, E.raw[f.id], true); if (m) E.errs[f.id] = m }
+      bump(); focusFirst(); return
+    }
+    if (r.status !== "ok") { bump(); return }
     confirm({ title: MSG.confirm, icon: <ShieldWarningIcon />, cancel: "Chcę sprawdzić dane", ok: "Rozumiem, idź dalej", onOk: () => { computeB36(E); advance() } })
   }
+  const anyRange = Object.values(E.errs).some((m) => m && m !== "To pole jest wymagane.")
   return (
     <>
-      <p className={lead}><b>Wyniki surowe testów.</b> Wpisz wyniki surowe (Ws) z arkusza odpowiedzi. Wiek <b className="font-mono">{age.text}</b> — grupa norm <b className="font-mono">{g.from}–{g.to}</b>.</p>
-      {off.length > 0 && <div className="mb-4"><Notice>Testy nieprzeprowadzane w tym wieku są ukryte: <b>{off.map((f: any) => f.label.split(".")[0]).join(", ")}</b>.</Notice></div>}
-      {E.showErr && nErr > 0 && <div className="mb-4"><Notice tone="destructive">{MSG.scores} Popraw pola: {nErr}.</Notice></div>}
+      <p className={lead}><b>Wyniki surowe testów.</b> Wpisz wyniki surowe (Ws) z arkusza odpowiedzi. Wiek <b className="font-mono">{E.age!.text}</b> — grupa norm <b className="font-mono">{g.from}–{g.to}</b>.</p>
+      {off.length > 0 && <div className="mb-4"><Notice>Testy nieprzeprowadzane w tym wieku są ukryte: <b>{off.map((f) => f.label.split(".")[0]).join(", ")}</b>.</Notice></div>}
+      {E.showErr && nErr > 0 && <div className="mb-4"><Notice tone="destructive">{anyRange ? MSG.scores : MSG.form} Popraw pola: {nErr}.</Notice></div>}
       <Card className="gap-0 py-0">
         <Table className="text-[13px]">
           <TableHeader><TableRow className="bg-muted/50 hover:bg-muted/50">
@@ -307,22 +339,23 @@ function ScoresStep({ E }: { E: ExamState }) {
             <TableHead className="text-[11px] tracking-wide text-muted-foreground uppercase max-sm:hidden">Zakres</TableHead>
           </TableRow></TableHeader>
           <TableBody>
-            {act.map((f: any) => {
-              const n = f.label.split(".")[0], err = E.errs[f.id], v = E.raw[f.id] ?? "", ok = String(v).trim() !== "" && !numError(f, v)
+            {st.items.map((f) => {
+              if (f.kind !== "number") return null
+              const label = f.label ?? f.id, n = label.split(".")[0], err = E.errs[f.id], v = E.raw[f.id] ?? "", ok = String(v).trim() !== "" && !numberError(f, v)
               return (
                 <TableRow key={f.id} className="group/row align-top focus-within:bg-primary/5 hover:bg-muted/30">
                   <TableCell className={cn("pt-3.5 font-mono text-xs font-semibold", ok ? "text-success" : "text-muted-foreground/60")}>{n}</TableCell>
                   <TableCell className="pt-3.5 whitespace-normal">
-                    <label htmlFor={"r-" + f.id}>{f.label.replace(/^\w+\.\s*/, "")}</label>
+                    <label htmlFor={"r-" + f.id}>{label.replace(/^\w+\.\s*/, "")}</label>
                     {err && <div id={"re-" + f.id}><Err>{err}</Err></div>}
                   </TableCell>
                   <TableCell className="text-right">
-                    <Input id={"r-" + f.id} inputMode="decimal" value={v} aria-invalid={!!err || undefined} aria-describedby={err ? "re-" + f.id : undefined}
+                    <Input id={"r-" + f.id} inputMode="decimal" autoComplete="off" value={v} aria-invalid={!!err || undefined} aria-describedby={err ? "re-" + f.id : undefined}
                       onChange={(e) => { E.raw[f.id] = e.target.value; bump() }}
-                      onBlur={(e) => { E.errs[f.id] = numError(f, e.target.value); if (!E.errs[f.id]) delete E.errs[f.id]; bump() }}
+                      onBlur={(e) => { const m = numberError(f, e.target.value); if (m) E.errs[f.id] = m; else delete E.errs[f.id]; bump() }}
                       className="ml-auto h-9 w-28 bg-background text-right font-mono text-sm md:text-sm" />
                   </TableCell>
-                  <TableCell className="pt-3.5 font-mono text-xs text-muted-foreground/70 transition-colors group-focus-within/row:text-primary max-sm:hidden">{fmt(f.min)}–{fmt(f.max)}{f.step !== 1 ? " · co " + fmt(f.step) : ""}</TableCell>
+                  <TableCell className="pt-3.5 font-mono text-xs text-muted-foreground/70 transition-colors group-focus-within/row:text-primary max-sm:hidden">{fmt(f.min)}–{fmt(f.max)}{(f.step ?? 1) !== 1 ? " · co " + fmt(f.step) : ""}</TableCell>
                 </TableRow>
               )
             })}
@@ -330,7 +363,7 @@ function ScoresStep({ E }: { E: ExamState }) {
         </Table>
       </Card>
       <p className="mt-2.5 flex items-center gap-1.5 text-xs text-muted-foreground/80"><InfoIcon className="size-3.5" />Liczby dziesiętne wpisuj z przecinkiem lub kropką. Znak minus może być dowolny (-, −, –).</p>
-      <Actions left={<Progress done={filled} total={act.length} label="Wpisano" />}><NextBtn onClick={onNext} /></Actions>
+      <Actions left={<Progress done={filled} total={st.items.length} label="Wpisano" />}><NextBtn onClick={onNext} /></Actions>
     </>
   )
 }

@@ -6,7 +6,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { cn } from "cn"
 
-type Opts = { title: ReactNode; body?: ReactNode; cancel?: string; ok: string; onOk: () => void | boolean; icon?: ReactNode; tone?: "default" | "warning" | "destructive"; wide?: boolean }
+type Opts = { title: ReactNode; body?: ReactNode; cancel?: string; ok?: string; onOk?: () => void | boolean; icon?: ReactNode; tone?: "default" | "warning" | "destructive"; wide?: boolean }
 let cur: Opts | null = null
 const subs = new Set<() => void>()
 const emit = () => subs.forEach((f) => f())
@@ -30,7 +30,7 @@ export function ConfirmHost() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{o.cancel ?? "Anuluj"}</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { const keep = o.onOk(); if (keep !== true) closeConfirm() }}>{o.ok}</AlertDialogAction>
+            {o.ok && <AlertDialogAction onClick={() => { const keep = o.onOk?.(); if (keep !== true) closeConfirm() }}>{o.ok}</AlertDialogAction>}
           </AlertDialogFooter>
         </AlertDialogContent>
       )}

@@ -28,8 +28,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { confirm } from "@/components/confirm"
 import { Sel } from "@/components/sel"
 import { AREAS, MSG } from "@/lib/content"
-import { ageOf, activeField, calculate } from "@/lib/engine"
-import { B36, CASES, EXAMS, FRAMES, TABLES, TOOLS, activeVersion, bump, caseAnswers, draftVersion, fmt, idOfCaseKey, logEv, mkVersion, numError, nowHM, parseNum, plDate, slugify, todayISO, useStore, type Tool, type Version } from "@/lib/model"
+import { caseResult } from "@/lib/b36"
+import { runToolCases } from "@/lib/tool-data"
+import { peekToolData } from "@/lib/use-tool-data"
+import { B36, EXAMS, FRAMES, TABLES, TOOLS, activeVersion, bump, draftVersion, fmt, logEv, mkVersion, numError, nowHM, parseNum, plDate, slugify, todayISO, useStore, type Tool, type Version } from "@/lib/model"
 import { StenChart } from "@/portal/Result"
 import { MetricField, Hint, Err } from "@/portal/fields"
 import { th, testTool, dl } from "./Admin"
@@ -67,14 +69,16 @@ function issues(): Issue[] {
   }
   return out
 }
-export function runCases(def: any) {
-  return CASES.map((c) => {
-    const a = ageOf(c.input.birthDate, c.input.examDate)!, r = calculate(def, TABLES, caseAnswers(c), a.months)
-    if (!r.ok) return { c, ok: false, diffs: [r.error], r: null }
-    const map: Record<string, string> = { Poznawczy: "area_poz", Motoryczny: "area_mot", "Emocjonalno-społeczny": "area_es", "Kompetencje edukacyjne": "area_ke" }, diffs: string[] = []
-    for (const [k, v] of Object.entries(c.expected.areas)) { const got = r.inactive.has(map[k]) ? null : r.values[map[k]]; if (got !== v) diffs.push(`${k}: ${got} ≠ ${v}`) }
-    for (const [k, v] of Object.entries(c.expected.tests)) { const key = "sten_" + idOfCaseKey(k), got = r.inactive.has(key) ? null : r.values[key]; if (got !== v) diffs.push(`${k}: ${got} ≠ ${v}`) }
-    return { c, r, ok: !diffs.length, diffs }
+/** B3/6 reference cases of the published version, through the app's domain (src/lib/tool-data.ts); T05 reworks this view. */
+const casesOf = (): any[] => [...(peekToolData("b3-6")?.cases ?? [])]
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function runCases(_def: any) {
+  const data = peekToolData("b3-6"); if (!data) return []
+  const outcomes = runToolCases(data)
+  return data.cases.map((c, i) => {
+    const o = outcomes[i], r = caseResult(data, c, todayISO())
+    const diffs = o.status === "match" ? [] : o.differences.map((d) => d.message ?? `${d.field}: ${String(d.received ?? "–")} ≠ ${String(d.expected ?? "–")}`)
+    return { c, r: r.ok ? r : null, ok: o.status === "match", diffs }
   })
 }
 
@@ -225,7 +229,7 @@ function Tree({ list }: { list: Issue[] }) {
       {node("met", "Dane metryczne i kod", def.metric.fields.length, "Ekran 1")}
       {def.form.steps.map((s: any, i: number) => node("st:" + i, s.title, s.fields.length, `Ekran ${i + 2}`))}
       {node("viz", "Wynik i raport", null, `Ekran ${def.form.steps.length + 2}`)}
-      <H>Wynik</H>{node("logic", "Logika i normy")}{node("cases", "Przypadki testowe", BS.key === "b36" ? CASES.length : 0)}{node("msg", "Komunikaty walidacji")}
+      <H>Wynik</H>{node("logic", "Logika i normy")}{node("cases", "Przypadki testowe", BS.key === "b36" ? casesOf().length : 0)}{node("msg", "Komunikaty walidacji")}
       <H>Publikacja</H>{node("ver", "Wersje, status i kody", T().versions.length)}
       <p className="px-3 py-5 text-[10.5px] leading-relaxed text-muted-foreground/70">Skróty: <Kbd>[</Kbd> <Kbd>]</Kbd> panele · <Kbd>Ctrl</Kbd>+<Kbd>Z</Kbd> cofnij · <Kbd>Ctrl</Kbd>+<Kbd>B</Kbd> menu</p>
     </aside>
@@ -444,7 +448,7 @@ function Preview({ rerender }: { rerender: () => void }) {
       <CardContent className="grid gap-4">{fr.fields.map((id) => def.metric.fields.find((x: any) => x.id === id)).filter(Boolean).map((f: any) => <div key={f.id} className={cn(def.metric.fields.indexOf(f) === BS.focus && "-mx-2 bg-primary/5 px-2 py-1 shadow-[inset_3px_0_0_var(--primary)]")}><MetricField f={f} vals={vals} onChange={(id, v) => setVals({ ...vals, [id]: v })} /></div>)}</CardContent></Card>)}
   </>
   else if (fs) {
-    const si = +BS.node.slice(3), st = def.form.steps[si], act = isB ? fs.filter((f) => activeField(f, BS.group)) : fs
+    const si = +BS.node.slice(3), st = def.form.steps[si], act = isB ? fs.filter((f) => !f.activeWhen || f.activeWhen.ageGroup.includes(BS.group)) : fs
     body = <>
       <h3 className="mb-2 text-sm font-bold">{st.title}</h3>
       <Card className="gap-0 py-0">{act.map((f, i) => {
@@ -525,10 +529,10 @@ function LogicView({ def }: { def: any }) {
       action={<><Button variant="outline" size="sm" onClick={() => dl(`logika-b36-v${editV().n}.json`, JSON.stringify({ ageGroups: def.ageGroups, steps: def.steps, indicators: def.indicators }, null, 2))}><DownloadSimpleIcon data-icon="inline-start" />Pobierz plik logiki</Button><Button variant="outline" size="sm" disabled={ro()} onClick={() => toast.info("Wgrano nową wersję logiki (prototyp)", { description: "Uruchom porównanie wyników." })}><FileArrowUpIcon data-icon="inline-start" />Wgraj nową wersję</Button></>}>
       <div className="flex flex-wrap items-stretch gap-2">{flow.map(([a, b, c], i) => <div key={a} className="contents"><div className="min-w-36 flex-1 border border-t-[3px] bg-background px-3 py-2.5" style={{ borderTopColor: c }}><b className="text-xs">{a}</b><div className="text-[11px] text-muted-foreground">{b}</div></div>{i < flow.length - 1 && <ArrowRightIcon className="self-center text-muted-foreground" />}</div>)}</div>
     </Section>
-    <Section eyebrow="Historia" title="Wersje logiki" action={<Button size="sm" variant="outline" onClick={() => { const a = runCases(activeVersion(t)!.def), b = runCases(editV().def); const diff: string[] = []; a.forEach((x, i) => { if (JSON.stringify(x.r?.values) !== JSON.stringify(b[i].r?.values)) diff.push(x.c.id) }); BS.cmpRun = { same: CASES.length - diff.length, diff }; re((v) => v + 1) }}>Porównaj wyniki: v{activeVersion(t)!.n} ↔ v{editV().n}</Button>}>
+    <Section eyebrow="Historia" title="Wersje logiki" action={<Button size="sm" variant="outline" onClick={() => { const a = runCases(activeVersion(t)!.def), b = runCases(editV().def); const diff: string[] = []; a.forEach((x, i) => { if (JSON.stringify(x.r?.values) !== JSON.stringify(b[i].r?.values)) diff.push(x.c.id) }); BS.cmpRun = { same: casesOf().length - diff.length, diff }; re((v) => v + 1) }}>Porównaj wyniki: v{activeVersion(t)!.n} ↔ v{editV().n}</Button>}>
       <Table><TableHeader><TableRow><TableHead className={th}>Wersja</TableHead><TableHead className={th}>Wgrano</TableHead><TableHead className={th}>Status</TableHead><TableHead /></TableRow></TableHeader>
         <TableBody>{t.versions.map((v) => <TableRow key={v.n}><TableCell>logika v{v.n}</TableCell><TableCell>{v.date}</TableCell><TableCell><VerBadge s={v.status} /></TableCell><TableCell className="text-right"><Button size="xs" variant="outline" onClick={() => dl(`logika-b36-v${v.n}.json`, "{}")}><DownloadSimpleIcon />Pobierz</Button></TableCell></TableRow>)}</TableBody></Table>
-      {BS.cmpRun && <p className={cn("mt-3 flex items-center gap-1.5 text-xs animate-in fade-in-0", BS.cmpRun.diff.length ? "text-warning" : "text-success")}>{BS.cmpRun.diff.length ? <WarningIcon weight="fill" /> : <CheckCircleIcon weight="fill" />}Porównanie na {CASES.length} przypadkach: <b>{BS.cmpRun.same}/{CASES.length} identycznych</b>{BS.cmpRun.diff.length > 0 && ` · różnice: ${BS.cmpRun.diff.join(", ")}`}</p>}
+      {BS.cmpRun && <p className={cn("mt-3 flex items-center gap-1.5 text-xs animate-in fade-in-0", BS.cmpRun.diff.length ? "text-warning" : "text-success")}>{BS.cmpRun.diff.length ? <WarningIcon weight="fill" /> : <CheckCircleIcon weight="fill" />}Porównanie na {casesOf().length} przypadkach: <b>{BS.cmpRun.same}/{casesOf().length} identycznych</b>{BS.cmpRun.diff.length > 0 && ` · różnice: ${BS.cmpRun.diff.join(", ")}`}</p>}
     </Section>
     <Section eyebrow="Dane Pracowni" title="Tabele norm">
       <Table><TableHeader><TableRow><TableHead className={th}>Tabela</TableHead><TableHead className={th}>Rodzaj</TableHead><TableHead className={cn(th, "text-right")}>Grup wiekowych</TableHead><TableHead /></TableRow></TableHeader>
@@ -544,12 +548,12 @@ function CasesView() {
   const res = BS.casesRun, ok = res ? res.filter((x: any) => x.ok).length : 0
   return (
     <Section eyebrow="Kontrola jakości" title="Przypadki testowe" desc="Wypełnione arkusze z wynikami policzonymi przez Pracownię (kalkulator B3/6 v.07). Uruchamiane automatycznie przed każdą publikacją."
-      action={<><Button variant="outline" size="sm"><FileArrowUpIcon data-icon="inline-start" />Wgraj przypadki</Button><Button size="sm" onClick={() => { BS.casesRun = runCases(editV().def); re((x) => x + 1); const n = BS.casesRun.filter((x: any) => x.ok).length; (n === CASES.length ? toast.success : toast.error)(`${n}/${CASES.length} przypadków zgodnych`) }}><PlayIcon data-icon="inline-start" />Uruchom wszystkie</Button></>}>
+      action={<><Button variant="outline" size="sm"><FileArrowUpIcon data-icon="inline-start" />Wgraj przypadki</Button><Button size="sm" onClick={() => { BS.casesRun = runCases(editV().def); re((x) => x + 1); const n = BS.casesRun.filter((x: any) => x.ok).length; (n === casesOf().length && n > 0 ? toast.success : toast.error)(`${n}/${casesOf().length} przypadków zgodnych`) }}><PlayIcon data-icon="inline-start" />Uruchom wszystkie</Button></>}>
       {res && <div className={cn("mb-3 flex items-center gap-3 border border-l-[3px] px-3 py-2 text-xs animate-in fade-in-0", ok === res.length ? "border-l-success bg-success/5" : "border-l-destructive bg-destructive/5")}>
         <div className="relative h-2 w-40 overflow-hidden bg-muted"><div className={cn("absolute inset-y-0 left-0", ok === res.length ? "bg-success" : "bg-destructive")} style={{ width: `${(ok / res.length) * 100}%` }} /></div>
         <b className={ok === res.length ? "text-success" : "text-destructive"}>{ok}/{res.length} zgodnych</b><span className="text-muted-foreground">obliczone silnikiem na tabelach norm klienta · {nowHM()}</span></div>}
       <Table><TableHeader><TableRow><TableHead className={th}>Przypadek</TableHead><TableHead className={th}>Wiek</TableHead><TableHead className={th}>Grupa norm</TableHead><TableHead className={th}>Oczekiwane obszary</TableHead><TableHead className={th}>Wynik</TableHead></TableRow></TableHeader>
-        <TableBody>{CASES.map((c, i) => { const x = res?.[i], e = c.expected.areas
+        <TableBody>{casesOf().map((c, i) => { const x = res?.[i], e = c.expected.areas
           return <TableRow key={c.id}><TableCell className="font-semibold">{c.id}</TableCell><TableCell>{c.expected.age}</TableCell><TableCell>{x?.r ? `${x.r.group.from}–${x.r.group.to}` : "–"}</TableCell>
             <TableCell><span className="flex gap-1">{AREAS.map((a) => { const v = e[a.label]; return <span key={a.key} title={a.label} className="inline-grid w-6 place-items-center text-[11px] font-bold text-white" style={{ background: v == null ? "var(--muted-foreground)" : a.color, opacity: v == null ? 0.3 : 0.45 + (v / 10) * 0.55 }}>{v ?? "–"}</span> })}</span></TableCell>
             <TableCell>{!x ? <span className="text-muted-foreground">—</span> : x.ok ? <Badge className="bg-success/10 text-success"><CheckCircleIcon weight="fill" />zgodny</Badge> : <Badge variant="destructive"><WarningCircleIcon weight="fill" />{x.diffs.slice(0, 2).join("; ")}</Badge>}</TableCell></TableRow> })}</TableBody></Table>
@@ -560,7 +564,8 @@ function VizView({ def }: { def: any }) {
   const isB = BS.key === "b36", dis = ro()
   const items = ["Baner narzędzia", "Komunikat w ramce (odpowiedzialność diagnosty)", "Podsumowanie metryczki: Osoba badana (pole do wpisania ręcznie), data urodzenia, data badania, wiek, płeć, kod", ...(isB ? ["Profil obszarów (STEN + przedziały ufności 90% i 95%)", "Profil skal pogrupowany według obszarów", "Tabela wyników z oznaczeniem mocnych i słabszych stron", "Wyniki testów (Ws → STEN)"] : ["Tabela B: wynik B → poziom klasy"]), "Opis wyników ze słownika (wersje: dziewczynka / chłopiec)", ...(isB ? ["Zalecenia"] : [])]
   let chart: ReactNode = null
-  if (isB) { const c = CASES[6], a = ageOf(c.input.birthDate, c.input.examDate)!, r = calculate(def, TABLES, caseAnswers(c), a.months)
+  const data = isB ? peekToolData("b3-6") : null, c07 = data?.cases.find((c) => c.id === "b36-07")
+  if (data && c07) { const r: any = caseResult(data, c07, todayISO())
     if (r.ok) chart = <div className="mt-4"><div className="overflow-x-auto ring-1 ring-border"><StenChart title="Profil skal" colW={64} groups={AREAS.map((ar) => ({ label: ar.label, n: ar.scales.length, color: ar.color }))} items={AREAS.flatMap((ar) => ar.scales.map((k) => { const row = B36.resultsTable.find((x: any) => x.indicator === k); return r.inactive.has(k) ? { label: row.label, inactive: true, group: ar.key, color: ar.color } : { label: row.label, v: r.values[k], ci: r.intervals["pu_" + k], group: ar.key, color: ar.color } }))} /></div><p className="mt-1.5 text-[11px] text-muted-foreground">Podgląd na danych przykładu b36-07. Kolory obszarów = <code>--chart-1..4</code> z motywu.</p></div> }
   return (
     <Section eyebrow="Ekran wyniku · PDF · e-mail" title="Wynik i raport" desc="Gotowe szablony (bez edytora wykresów). Ten sam raport na ekranie, w PDF i w e-mailu.">

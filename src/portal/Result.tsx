@@ -8,16 +8,19 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { confirm } from "@/components/confirm"
-import { AREAS, B36_07_RECS, B36_07_TEXT } from "@/lib/content"
-import { B36, D, fmt, go, levelOf, plDate } from "@/lib/model"
+import { AREAS } from "@/lib/content"
+import { D, fmt, go, levelOf, plDate } from "@/lib/model"
+import { splitAtResultsTable } from "@/domain/report"
+import type { B36View } from "@/lib/b36"
 import { X } from "./exam"
 import { cn } from "cn"
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type ResultInput = { tool: string; metric: any; age: { text: string; months: number }; codeRec: { code: string }; result?: any; ansNum?: any; ans?: any; example: string | null; skipObs?: boolean }
-const rowOf = (k: string) => B36.resultsTable.find((r: any) => r.indicator === k)
+const rowOf = (r: B36View, k: string) => r.rows.find((x) => x.indicator === k)
+const labelOf = (r: B36View, k: string) => rowOf(r, k)?.label ?? k
 type Item = { label: string; v?: number; ci?: any; group: string; color: string; inactive?: boolean }
-function item(r: any, k: string, label: string, group: string, color: string): Item {
+function item(r: B36View, k: string, label: string, group: string, color: string): Item {
   if (r.inactive.has(k)) return { label, inactive: true, group, color }
   return { label, v: r.values[k], ci: r.intervals["pu_" + k], group, color }
 }
@@ -118,19 +121,19 @@ function Mark({ v }: { v: number }) {
   if (v <= 3) return <Badge className="bg-warning/10 text-warning"><ArrowDownIcon weight="bold" />słabsza strona</Badge>
   return null
 }
-function ResultTable({ r }: { r: any }) {
+function ResultTable({ r }: { r: B36View }) {
   const th = "text-[11px] tracking-wide text-muted-foreground uppercase"
   const tr = (k: string, label: string, area: boolean, color: string) => {
     if (r.inactive.has(k)) return <TableRow key={k} className="text-muted-foreground/60"><TableCell className={cn(area ? "font-bold" : "pl-7")}>{label}</TableCell><TableCell className="text-right">–</TableCell><TableCell className="text-right">–</TableCell><TableCell>nie dotyczy</TableCell><TableCell /><TableCell /><TableCell /></TableRow>
-    const row = rowOf(k), v = r.values[k], iv = r.intervals["pu_" + k], ws = row?.ws && !r.inactive.has(row.ws) ? r.values[row.ws] : null
+    const row = rowOf(r, k), v = r.values[k], iv = r.intervals["pu_" + k], ws = row?.ws && !r.inactive.has(row.ws) ? r.values[row.ws] : null
     return (
       <TableRow key={k} className={cn(area && "bg-muted/40 font-bold hover:bg-muted/60")}>
         <TableCell className={cn("whitespace-normal", !area && "pl-7")}>{area && <i className="mr-2 inline-block size-2.5 rounded-full align-middle" style={{ background: color }} />}{label}</TableCell>
         <TableCell className="text-right font-mono text-muted-foreground">{ws == null ? "—" : fmt(ws)}</TableCell>
         <TableCell className="text-right font-mono text-sm font-bold">{v}</TableCell>
         <TableCell className={cn(v <= 3 && "text-warning", v >= 7 && "text-success")}>{levelOf(v)}</TableCell>
-        <TableCell className="text-right font-mono text-muted-foreground">{iv ? `${fmt(iv[90][0], 1)}–${fmt(iv[90][1], 1)}` : "–"}</TableCell>
-        <TableCell className="text-right font-mono text-muted-foreground">{iv ? `${fmt(iv[95][0], 1)}–${fmt(iv[95][1], 1)}` : "–"}</TableCell>
+        <TableCell className="text-right font-mono text-muted-foreground">{iv?.[90] ? `${fmt(iv[90][0], 1)}–${fmt(iv[90][1], 1)}` : "–"}</TableCell>
+        <TableCell className="text-right font-mono text-muted-foreground">{iv?.[95] ? `${fmt(iv[95][0], 1)}–${fmt(iv[95][1], 1)}` : "–"}</TableCell>
         <TableCell><Mark v={v} /></TableCell>
       </TableRow>
     )
@@ -139,16 +142,16 @@ function ResultTable({ r }: { r: any }) {
     <Card className="gap-0 overflow-x-auto py-0">
       <Table className="text-[13px]">
         <TableHeader><TableRow className="bg-muted/50 hover:bg-muted/50"><TableHead className={th}>Obszar / skala</TableHead><TableHead className={cn(th, "text-right")}>Suma STEN testów</TableHead><TableHead className={cn(th, "text-right")}>STEN</TableHead><TableHead className={th}>Poziom</TableHead><TableHead className={cn(th, "text-right")}>PU 90%</TableHead><TableHead className={cn(th, "text-right")}>PU 95%</TableHead><TableHead /></TableRow></TableHeader>
-        <TableBody>{AREAS.map((a) => [tr(a.key, a.label, true, a.color), ...a.scales.map((k) => tr(k, rowOf(k).label, false, a.color))])}</TableBody>
+        <TableBody>{AREAS.map((a) => [tr(a.key, labelOf(r, a.key), true, a.color), ...a.scales.map((k) => tr(k, labelOf(r, k), false, a.color))])}</TableBody>
       </Table>
     </Card>
   )
 }
-function TestsTable({ E, r }: { E: ResultInput; r: any }) {
+function TestsTable({ E, r }: { E: ResultInput; r: B36View }) {
   return (
     <Table className="text-[13px]">
       <TableHeader><TableRow><TableHead className="text-[11px] text-muted-foreground uppercase">Test</TableHead><TableHead className="text-right text-[11px] text-muted-foreground uppercase">Wynik surowy</TableHead><TableHead className="text-right text-[11px] text-muted-foreground uppercase">STEN</TableHead><TableHead className="text-[11px] text-muted-foreground uppercase">Poziom</TableHead></TableRow></TableHeader>
-      <TableBody>{B36.form.steps[1].fields.map((f: any) => {
+      <TableBody>{r.tests.map((f) => {
         const k = "sten_" + f.id
         if (r.inactive.has(k)) return <TableRow key={f.id} className="text-muted-foreground/60"><TableCell>{f.label}</TableCell><TableCell className="text-right">–</TableCell><TableCell className="text-right">–</TableCell><TableCell>nie dotyczy wieku</TableCell></TableRow>
         return <TableRow key={f.id}><TableCell className="whitespace-normal">{f.label}</TableCell><TableCell className="text-right font-mono">{fmt(E.ansNum?.[f.id])}</TableCell><TableCell className="text-right font-mono font-bold">{r.values[k]}</TableCell><TableCell>{levelOf(r.values[k])}</TableCell></TableRow>
@@ -180,51 +183,51 @@ function ResultActions({ E }: { E: ResultInput }) {
     </Card>
   )
 }
-function descB36(E: ResultInput, r: any) {
-  if (E.example === "b36-07" && !E.skipObs) return { paras: B36_07_TEXT, recs: B36_07_RECS, real: true }
-  const paras = ["Badanie przeprowadzono za pomocą Baterii diagnozy rozwoju psychomotorycznego dzieci w wieku 3–6 lat (B3/6)."]
-  for (const a of AREAS) { if (r.inactive.has(a.key)) continue; paras.push(`Obszar ${a.label.toLowerCase()}: poziom ${levelOf(r.values[a.key])} (STEN ${r.values[a.key]}). ` + a.scales.filter((k) => !r.inactive.has(k)).map((k) => `${rowOf(k).label}: ${levelOf(r.values[k])}.`).join(" ")) }
-  const weak = AREAS.flatMap((a) => a.scales).filter((k) => !r.inactive.has(k) && r.values[k] <= 3)
-  return { paras, recs: weak.map((k) => `Zalecenia dla skali „${rowOf(k).label}” — teksty ze słownika Pracowni.`), real: false }
-}
-function Description({ paras, recs, real }: { paras: string[]; recs: string[]; real: boolean }) {
+/** The report text as the app's domain builds it: the description, then the recommendations (heading + items). */
+function Description({ paras, recs }: { paras: readonly string[]; recs: readonly string[] }) {
+  const [heading, ...items] = recs
   return (
     <>
       <Sec>Opis wyników</Sec>
       <div className="border-l-[3px] border-primary/20 pl-4 text-[13.5px] leading-[1.75] text-foreground/85 [&>p]:mb-3 [&>p:first-child]:text-foreground">
         {paras.map((p, i) => <p key={i}>{p}</p>)}
-        {!real && <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><InfoIcon className="size-3.5" />W prototypie opis skrócony. W aplikacji opis powstaje ze słownika Pracowni (pełny tekst — przykład b36-07).</p>}
       </div>
-      {recs.length > 0 && (<>
-        <Sec>Zalecenia</Sec>
-        <ol className="grid gap-2">{recs.map((x, i) => <li key={i} className="flex gap-3 bg-muted/40 px-3 py-2.5 text-[13.5px] leading-relaxed ring-1 ring-border"><span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary/10 text-[11px] font-bold text-primary">{i + 1}</span>{x}</li>)}</ol>
+      {items.length > 0 && (<>
+        <Sec>{heading.replace(/:$/, "")}</Sec>
+        <ol className="grid gap-2">{items.map((x, i) => {
+          const m = /^(\d+)\.\s+/.exec(x), bullet = x.startsWith("•")
+          return <li key={i} className="flex gap-3 bg-muted/40 px-3 py-2.5 text-[13.5px] leading-relaxed ring-1 ring-border"><span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary/10 text-[11px] font-bold text-primary">{m ? m[1] : bullet ? "•" : i + 1}</span>{m ? x.slice(m[0].length) : bullet ? x.replace(/^•\s*/, "") : x}</li>
+        })}</ol>
       </>)}
     </>
   )
 }
 export function B36Result({ E, compact }: { E: ResultInput; compact?: boolean }) {
-  const r = E.result
-  if (!r || !r.ok) return <p className="text-destructive">Nie można obliczyć wyniku: {r?.error}</p>
-  const d = descB36(E, r)
+  const r = E.result as B36View | { ok: false; error: string } | undefined
+  if (!r || !r.ok) return <ResultError message={r?.error ?? "Brak wyniku badania."} />
+  const d = splitAtResultsTable(r.report)
   return (
     <article className={cn("bg-background", !compact && "p-6 ring-1 ring-foreground/10 max-sm:p-3")}>
       {!compact && <h2 className="mb-4 text-center text-sm font-bold tracking-[0.12em] text-muted-foreground">SYSTEM WSPARCIA DIAGNOSTY</h2>}
       <Summary E={E} />
       <Sec extra={`grupa norm ${r.group.from}–${r.group.to}`}>Profil obszarów</Sec>
       <Legend />
-      <div className="overflow-x-auto ring-1 ring-border"><StenChart title="Profil obszarów" colW={150} items={AREAS.map((a) => item(r, a.key, a.label, "a", a.color))} /></div>
+      <div className="overflow-x-auto ring-1 ring-border"><StenChart title="Profil obszarów" colW={150} items={AREAS.map((a) => item(r, a.key, labelOf(r, a.key), "a", a.color))} /></div>
       <Sec>Profil skal</Sec>
-      <div className="overflow-x-auto ring-1 ring-border"><StenChart title="Profil skal" colW={72} groups={AREAS.map((a) => ({ label: a.label, n: a.scales.length, color: a.color }))} items={AREAS.flatMap((a) => a.scales.map((k) => item(r, k, rowOf(k).label, a.key, a.color)))} /></div>
+      <div className="overflow-x-auto ring-1 ring-border"><StenChart title="Profil skal" colW={72} groups={AREAS.map((a) => ({ label: labelOf(r, a.key), n: a.scales.length, color: a.color }))} items={AREAS.flatMap((a) => a.scales.map((k) => item(r, k, labelOf(r, k), a.key, a.color)))} /></div>
       <Sec>Tabela wyników</Sec>
       <ResultTable r={r} />
       <Collapsible className="mt-3">
         <CollapsibleTrigger render={<Button variant="ghost" size="sm" className="group/c text-muted-foreground" />}><CaretDownIcon className="transition-transform group-data-panel-open/c:rotate-180" />Wyniki testów (Ws → STEN)</CollapsibleTrigger>
         <CollapsibleContent className="mt-2 ring-1 ring-border"><TestsTable E={E} r={r} /></CollapsibleContent>
       </Collapsible>
-      <Description {...d} />
+      <Description paras={d.before} recs={d.after} />
       {!compact && <ResultActions E={E} />}
     </article>
   )
+}
+function ResultError({ message }: { message: string }) {
+  return <div role="alert" className="flex gap-3 border border-l-[3px] border-destructive/30 border-l-destructive bg-destructive/5 px-4 py-3 text-[13px] leading-relaxed text-destructive"><InfoIcon weight="fill" className="mt-0.5 size-4 shrink-0" /><div><b>Nie można wyświetlić wyniku.</b> {message}</div></div>
 }
 export function DkcpResult({ E, compact }: { E: ResultInput; compact?: boolean }) {
   const real = E.example === "pdj-02"
@@ -233,7 +236,7 @@ export function DkcpResult({ E, compact }: { E: ResultInput; compact?: boolean }
     <article className={cn("bg-background", !compact && "p-6 ring-1 ring-foreground/10 max-sm:p-3")}>
       {!compact && <h2 className="mb-4 text-center text-sm font-bold tracking-[0.12em] text-muted-foreground">SYSTEM WSPARCIA DIAGNOSTY</h2>}
       <Summary E={E} />
-      <Description paras={paras} recs={[]} real />
+      <Description paras={paras} recs={[]} />
       {!compact && <ResultActions E={E} />}
     </article>
   )

@@ -1,3 +1,4 @@
+import { useEffect } from "react"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { ConfirmHost } from "@/components/confirm"
@@ -6,6 +7,11 @@ import { Bar } from "@/proto/Bar"
 import { Gate } from "@/proto/Gate"
 import { ExamView, PortalHome, PortalShell, ToolIntro } from "@/portal/Portal"
 import { AdminApp } from "@/admin/Admin"
+import { preloadToolData } from "@/lib/use-tool-data"
+import "@/lib/seed-exams"
+
+/** After the gate: B3/6 data (~2.5 MB) load in the background, then its demonstration examinations are seeded. */
+function Preload() { useEffect(() => { preloadToolData("b3-6") }, []); return null }
 
 export default function App() {
   const h = useRoute(); useStore()
@@ -14,6 +20,7 @@ export default function App() {
   return (
     <TooltipProvider delay={300}>
       <Gate>
+        <Preload />
         <div className="flex h-dvh flex-col">
           <Bar admin={admin} />
           {admin ? <AdminApp h={h} /> : (

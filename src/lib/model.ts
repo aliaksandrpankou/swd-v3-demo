@@ -1,16 +1,14 @@
 /* In-memory prototype state: tools, versions, access codes, examinations. Invented data only. */
 import { useSyncExternalStore } from "react"
-/** @deprecated data.json is a trimmed copy; use src/data/tools/*.json via loadToolData (src/lib/tool-data.ts). Delete once T02/T03 stop using it. */
+/** @deprecated data.json is a trimmed copy; use src/data/tools/*.json via loadToolData (src/lib/tool-data.ts).
+ *  Still read by DKCP (T03) and by the admin builder's B3/6 structure (T06); the portal's B3/6 runs on the domain. */
 import raw from "@/data/data.json"
-import { ageOf, calculate } from "@/lib/engine"
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type Def = any
 export const D: any = raw
 export const B36: Def = D.b36
 export const TABLES: any = D.tables
-export const CASES: any[] = D.cases
-export const idOfCaseKey = (k: string) => "t" + k.split(".")[0]
 
 /* ---------- formatting & validation ---------- */
 export const fmt = (n: number | null | undefined, d?: number) =>
@@ -44,8 +42,10 @@ export const levelOf = (v: number) => (LEVELS.find(([a, b]) => v >= a && v <= b)
 
 /* ---------- metric frames ("Ramka") as in the client's specifications ---------- */
 export const FRAMES: Record<string, { title: string; fields: string[]; age?: boolean }[]> = {
+  // RAMKA1–RAMKA5 of the B3/6 specification (Ekran 1); the code closes RAMKA5 in the spec, here it has its own frame.
   b36: [
-    { title: "Osoba badana", fields: ["birthDate", "sex", "residence"] },
+    { title: "Osoba badana", fields: ["birthDate", "sex"] },
+    { title: "Miejsce zamieszkania", fields: ["residence"] },
     { title: "Rodzina", fields: ["fatherEducation", "motherEducation"] },
     { title: "Wcześniejsze badania", fields: ["priorExam", "priorExamDate", "diagnosis", "diagnosisOther"] },
     { title: "Badanie", fields: ["examiner", "examinationDate"], age: true },
@@ -96,17 +96,8 @@ for (const b of BATCHES) for (let i = 0; i < b.n; i++) CODES.push({ code: makeCo
 
 export type Exam = { id: string; tool: string; ver: number; code: string; test: boolean; date: string; age: string; months: number; sex: string; metric: any; raw: any; ans?: any; result: any; example: string | null; obs?: any; skipObs?: boolean }
 export const EXAMS: Exam[] = []
-export function caseAnswers(c: any) { const ans: Record<string, number> = {}; for (const [k, v] of Object.entries(c.input.raw)) if (v != null) ans[idOfCaseKey(k)] = v as number; return ans }
 ;(function seedExams() {
-  CASES.forEach((c, i) => {
-    const code = CODES.find((x) => x.tool === "b36" && !x.test && !x.used)!
-    const a = ageOf(c.input.birthDate, c.input.examDate)!, ans = caseAnswers(c)
-    const r = calculate(B36, TABLES, ans, a.months)
-    const d = new Date(); d.setDate(d.getDate() - (i * 3 + 1)); const date = d.toISOString().slice(0, 10)
-    code.used = { date, exam: "E" + (100 + i) }
-    const sex = c.input.sex === "Kobieta" ? "female" : "male"
-    EXAMS.push({ id: "E" + (100 + i), tool: "b36", ver: 1, code: code.code, test: false, date, age: a.text, months: a.months, sex, metric: { birthDate: c.input.birthDate, examinationDate: c.input.examDate, sex, examiner: "Jan Testowy" }, raw: ans, result: r, example: c.id })
-  })
+  // B3/6 examinations are seeded from the reference cases once the tool data are loaded (src/lib/seed-exams.ts).
   const pc = CODES.find((x) => x.tool === "dkcp" && !x.test && !x.used)!; const d = new Date(); d.setDate(d.getDate() - 2)
   pc.used = { date: d.toISOString().slice(0, 10), exam: "E200" }
   EXAMS.push({ id: "E200", tool: "dkcp", ver: 1, code: pc.code, test: false, date: pc.used.date, age: "10;2", months: 122, sex: "female", metric: { firstName: "Ola", birthDate: "2016-03-14", examinationDate: pc.used.date, sex: "female", examiner: "A. Nowak" }, raw: {}, ans: D.pdjCase.input.answers, result: null, example: "pdj-02" })
