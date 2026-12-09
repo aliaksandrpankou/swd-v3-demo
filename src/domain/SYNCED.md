@@ -9,7 +9,7 @@ change them in the app and sync again.
 ## Tool data
 
 - `src/data/tools/b3-6.json` ← `.data/tool-versions/b3-6/v1.json` (sha256 80efabc921ee)
-- `src/data/tools/pdj.json` ← `.data/tool-versions/pdj/v1.json` (sha256 b13780d58ddd)
+- `src/data/tools/pdj.json` ← `.data/tool-versions/pdj/v1.json` (sha256 532d59c7c978)
 
 ## Domain files (44)
 

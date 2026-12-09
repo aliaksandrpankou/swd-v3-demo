@@ -49,7 +49,31 @@ export function toToolData(slug: ToolSlug, raw: unknown): ToolData {
     if (!result.ok) throw new Error(`${slug}: case ${index + 1}: ${result.errors.join("; ")}`)
     return result.case
   })
-  return { slug, definition: parsed.definition, tables: version.tables, dictionary: version.dictionary ?? {}, cases }
+  return { slug, definition: parsed.definition, tables: version.tables, dictionary: correctDictionary(slug, version.dictionary ?? {}), cases }
+}
+
+export interface DictionaryCorrection { readonly key: string; readonly from: string; readonly to: string }
+
+/**
+ * Typos of the client's dictionary corrected in the prototype only: the synced file stays as the app
+ * publishes it (`npm run sync:app` reproduces it), the correction is applied when it is loaded.
+ * F4 "głoskując częśc słów" is a typo, the correct Polish is "część słów" (decided 09.12.2026); the
+ * calculator, and so pdj-01 and pdj-02, already read it so. A correction whose text is no longer in the
+ * data does nothing; src/lib/dkcp.test.ts then fails, so it is removed once the app's data are fixed.
+ */
+export const DICTIONARY_CORRECTIONS: Record<ToolSlug, readonly DictionaryCorrection[]> = {
+  "b3-6": [],
+  pdj: [{ key: "F4", from: "głoskując częśc słów", to: "głoskując część słów" }],
+}
+
+function correctDictionary(slug: ToolSlug, dictionary: Dictionary): Dictionary {
+  const out: Record<string, Dictionary[string]> = { ...dictionary }
+  for (const { key, from, to } of DICTIONARY_CORRECTIONS[slug]) {
+    const texts = out[key]
+    if (!texts) continue
+    out[key] = { ...texts, female: texts.female === from ? to : texts.female, male: texts.male === from ? to : texts.male }
+  }
+  return out
 }
 
 const cache = new Map<ToolSlug, Promise<ToolData>>()

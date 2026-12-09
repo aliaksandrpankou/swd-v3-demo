@@ -3,7 +3,7 @@ import { normalizeReportText } from "@/domain/cases"
 import { NBSP } from "@/domain/report"
 import { checkDkcpStep, dkcpCaseFill, dkcpCaseResult, dkcpNumberError, dkcpStep, optionDisabled, toggle, type DkcpOutcome, type DkcpView } from "@/lib/dkcp"
 import { checkToolMetric } from "@/lib/b36"
-import { loadToolData, type ToolData } from "@/lib/tool-data"
+import { DICTIONARY_CORRECTIONS, loadToolData, type ToolData } from "@/lib/tool-data"
 import type { MultiChoiceItem } from "@/domain/tool-definition"
 
 const TODAY = "2026-12-09"
@@ -102,5 +102,15 @@ describe("DKCP stored result", () => {
     const cells = ok(r).report.header.flat()
     expect(cells.filter((c) => c.blank).map((c) => c.label)).toEqual(["Imię:", "Diagnosta", "Data urodzenia:"])
     expect(cells.find((c) => c.label === "Data badania:")?.value).toBe("09.12.2026")
+  })
+})
+
+describe("DKCP dictionary corrections", () => {
+  it("are still needed: the synced data have the typo, the loaded dictionary has the correct text", async () => {
+    const raw = (await import("@/data/tools/pdj.json")).default as { dictionary: Record<string, { female: string; male: string }> }
+    for (const c of DICTIONARY_CORRECTIONS.pdj) {
+      expect([raw.dictionary[c.key].female, raw.dictionary[c.key].male]).toContain(c.from) // fails once the app is fixed: drop the correction
+      expect(data.dictionary[c.key]).toEqual({ female: c.to, male: c.to })
+    }
   })
 })
