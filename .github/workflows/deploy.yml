@@ -1,9 +1,9 @@
-# Build the prototype and publish it to GitHub Pages on every push to main.
+# Check and build the prototype, then publish it to GitHub Pages on every push to master.
 # One-time setup: Settings → Pages → Build and deployment → Source: "GitHub Actions".
 name: Deploy to GitHub Pages
 on:
   push:
-    branches: [main]
+    branches: [master]
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,6 +25,11 @@ jobs:
       - run: npm run typecheck
       - run: npm run test
       - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      # optional secret: with it the smoke test signs in with the real password, without it it opens the gate by its hash
+      - run: npm run e2e
+        env:
+          E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

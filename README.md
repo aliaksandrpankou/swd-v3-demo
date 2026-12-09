@@ -11,7 +11,9 @@ npm install
 npm run dev        # http://localhost:5173
 npm run typecheck
 npm run build      # -> dist/
+npm run test       # przypadki testowe B3/6 10/10, DKCP 8/8
+npm run e2e        # test dymny Playwright na dist/ (najpierw build; hasło: E2E_PASSWORD)
 ```
 
-Publikacja: push do `main` → GitHub Actions buduje i publikuje na GitHub Pages
+Publikacja: push do `master` → GitHub Actions buduje i publikuje na GitHub Pages
 (jednorazowo: Settings → Pages → Source: „GitHub Actions”).
