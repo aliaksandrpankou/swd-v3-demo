@@ -25,6 +25,8 @@ import { AREAS } from "@/lib/content"
 import { B36, BATCHES, CODES, EXAMS, FRAMES, ORDER, TOOLS, activeVersion, bump, draftVersion, go, makeCode, mkVersion, plDate, slugify, todayISO } from "@/lib/model"
 import { B36Result, DkcpResult } from "@/portal/Result"
 import { startExam } from "@/portal/exam"
+import { SLUG_OF } from "@/lib/tool-data"
+import { onToolData, preloadToolData } from "@/lib/use-tool-data"
 import { Builder, BS } from "./Builder"
 import { cn } from "cn"
 
@@ -34,7 +36,8 @@ export function dl(name: string, text: string, type = "application/json") { cons
 export function testTool(k: string) {
   const t = TOOLS[k], v = draftVersion(t) || activeVersion(t)
   if (!v) return toast.error("Brak wersji do przetestowania.")
-  startExam(k, { ver: v.n, test: true }); location.hash = "#/t/" + k + "/badanie"
+  // The examination runs on the tool's published data: start it once they are loaded, so the test flag is kept.
+  preloadToolData(SLUG_OF[k]); onToolData(SLUG_OF[k], (data) => { startExam(k, { ver: v.n, test: true, data }); location.hash = "#/t/" + k + "/badanie" })
   toast.info(`Test ${t.short} v${v.n}${v.status === "Szkic" ? " (szkic)" : ""}`, { description: "Badanie z kodem testowym — nie trafia do eksportu dla statystyków." })
 }
 
@@ -248,7 +251,7 @@ function CodesPage() {
               <TableRow key={e.id}>
                 <TableCell>{plDate(e.date)}</TableCell><TableCell>{TOOLS[e.tool].short} {e.test && <Badge className="ml-1 bg-chart-3/10 text-chart-3">testowe</Badge>}</TableCell><TableCell><Badge variant="outline">v{e.ver}</Badge></TableCell>
                 <TableCell>{e.code}</TableCell><TableCell>{e.age}</TableCell><TableCell>{({ female: "K", male: "M" } as any)[e.sex] || "–"}</TableCell>
-                <TableCell>{e.result?.ok ? <span className="flex gap-1">{AREAS.map((a) => { const v = e.result.inactive.has(a.key) ? null : e.result.values[a.key]; return <span key={a.key} title={a.label} className="inline-grid w-6 place-items-center text-[11px] font-bold text-white" style={{ background: v == null ? "var(--muted-foreground)" : a.color, opacity: v == null ? 0.3 : 0.45 + (v / 10) * 0.55 }}>{v ?? "–"}</span> })}</span> : <span className="text-muted-foreground">opis słowny</span>}</TableCell>
+                <TableCell>{e.tool === "b36" && e.result?.ok ? <span className="flex gap-1">{AREAS.map((a) => { const v = e.result.inactive.has(a.key) ? null : e.result.values[a.key]; return <span key={a.key} title={a.label} className="inline-grid w-6 place-items-center text-[11px] font-bold text-white" style={{ background: v == null ? "var(--muted-foreground)" : a.color, opacity: v == null ? 0.3 : 0.45 + (v / 10) * 0.55 }}>{v ?? "–"}</span> })}</span> : <span className="text-muted-foreground">opis słowny</span>}</TableCell>
                 <TableCell className="text-right"><Button size="xs" variant="outline" onClick={() => setOpenExam(e.id)}><FolderOpenIcon data-icon="inline-start" />Otwórz wynik</Button></TableCell>
               </TableRow>
             ))}</TableBody>
@@ -318,7 +321,7 @@ function ExportCard() {
   const run = () => {
     const tests = B36.form.steps[1].fields.map((f: any) => f.id), scales = AREAS.flatMap((a) => a.scales), areas = AREAS.map((a) => a.key)
     const head = ["badanie", "narzedzie", "wersja", "kod", "testowe", "data", "wiek", "wiek_mies", "plec", ...tests.map((x: string) => "ws_" + x), ...tests.map((x: string) => "sten_" + x), ...scales.map((x) => "sten_" + x), ...areas.map((x) => "sten_" + x)]
-    const val = (r: any, k: string) => (r && r.ok && !r.inactive.has(k) ? r.values[k] : "")
+    const val = (r: any, k: string) => (r && r.ok && r.inactive && !r.inactive.has(k) ? r.values[k] : "")
     const lines = rows.map((e) => [e.id, TOOLS[e.tool].short, e.ver, e.code, e.test ? 1 : 0, e.date, e.age, e.months, e.sex, ...tests.map((x: string) => (e.raw?.[x] != null ? String(e.raw[x]).replace(".", ",") : "")), ...tests.map((x: string) => val(e.result, "sten_" + x)), ...scales.map((x) => val(e.result, x)), ...areas.map((x) => val(e.result, x))].join(";"))
     dl("eksport-wynikow.csv", "﻿" + head.join(";") + "\n" + lines.join("\n"), "text/csv"); toast.success(`Wyeksportowano ${rows.length} badań`)
   }

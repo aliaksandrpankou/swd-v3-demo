@@ -9,9 +9,10 @@ import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { confirm } from "@/components/confirm"
 import { AREAS } from "@/lib/content"
-import { D, fmt, go, levelOf, plDate } from "@/lib/model"
-import { splitAtResultsTable } from "@/domain/report"
+import { fmt, go, levelOf, plDate } from "@/lib/model"
+import { splitAtResultsTable, type TextReport } from "@/domain/report"
 import type { B36View } from "@/lib/b36"
+import type { DkcpOutcome } from "@/lib/dkcp"
 import { X } from "./exam"
 import { cn } from "cn"
 
@@ -229,14 +230,28 @@ export function B36Result({ E, compact }: { E: ResultInput; compact?: boolean })
 function ResultError({ message }: { message: string }) {
   return <div role="alert" className="flex gap-3 border border-l-[3px] border-destructive/30 border-l-destructive bg-destructive/5 px-4 py-3 text-[13px] leading-relaxed text-destructive"><InfoIcon weight="fill" className="mt-0.5 size-4 shrink-0" /><div><b>Nie można wyświetlić wyniku.</b> {message}</div></div>
 }
+/** The header table of the report as the definition describes it (Imię | Diagnosta, Wiek, Data urodzenia | Data badania). */
+function ReportHeader({ report, code }: { report: TextReport; code: string }) {
+  const cells = [...report.header.flat(), { label: "Kod badania", value: code, blank: false }]
+  return (
+    <div className="grid grid-cols-2 gap-px border-t-[3px] border-primary bg-border ring-1 ring-border sm:grid-cols-3">
+      {cells.map((c) => (
+        <div key={c.label} className="bg-background px-3 py-2.5 text-[13px]">
+          <div className="text-[10.5px] font-semibold tracking-wide text-muted-foreground uppercase">{c.label.replace(/:$/, "")}</div>
+          {c.blank || !c.value ? <span className="block h-5 border-b border-dotted border-muted-foreground" /> : <span className={cn(c.label === "Kod badania" && "font-mono", /^Wiek/.test(c.label) && "font-mono font-semibold")}>{c.value}</span>}
+        </div>
+      ))}
+    </div>
+  )
+}
 export function DkcpResult({ E, compact }: { E: ResultInput; compact?: boolean }) {
-  const real = E.example === "pdj-02"
-  const paras: string[] = real ? D.pdjCase.text.split(/\n\n+/) : ["Opis wyników powstaje ze słownika DKCP: osobne teksty dla dziewczynki i chłopca, poziom tempa czytania z Tabeli B. W prototypie pełny tekst — przykład pdj-02."]
+  const r = E.result as DkcpOutcome | undefined
+  if (!r || !r.ok) return <ResultError message={r?.error ?? "Brak wyniku badania."} />
   return (
     <article className={cn("bg-background", !compact && "p-6 ring-1 ring-foreground/10 max-sm:p-3")}>
-      {!compact && <h2 className="mb-4 text-center text-sm font-bold tracking-[0.12em] text-muted-foreground">SYSTEM WSPARCIA DIAGNOSTY</h2>}
-      <Summary E={E} />
-      <Description paras={paras} recs={[]} />
+      {!compact && <h2 className="mb-4 text-center text-sm font-bold tracking-[0.12em] text-muted-foreground">{r.report.heading}</h2>}
+      <ReportHeader report={r.report} code={E.codeRec.code} />
+      <Description paras={r.report.paragraphs} recs={[]} />
       {!compact && <ResultActions E={E} />}
     </article>
   )

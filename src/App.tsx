@@ -10,8 +10,8 @@ import { AdminApp } from "@/admin/Admin"
 import { preloadToolData } from "@/lib/use-tool-data"
 import "@/lib/seed-exams"
 
-/** After the gate: B3/6 data (~2.5 MB) load in the background, then its demonstration examinations are seeded. */
-function Preload() { useEffect(() => { preloadToolData("b3-6") }, []); return null }
+/** After the gate: the tools' data (B3/6 ~2.5 MB) load in the background, then their demonstration examinations are seeded. */
+function Preload() { useEffect(() => { preloadToolData("pdj"); preloadToolData("b3-6") }, []); return null }
 
 export default function App() {
   const h = useRoute(); useStore()

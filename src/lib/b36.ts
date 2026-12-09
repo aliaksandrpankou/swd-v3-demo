@@ -55,7 +55,7 @@ export type MetricCheck =
   | { readonly ok: false; readonly errors: Record<string, string> }
 
 /** The metric form check of the app; messages by field id, the age error at `age`. */
-export function checkB36Metric(data: ToolData, values: Readonly<Record<string, MetricValue>>, today: string, version: number): MetricCheck {
+export function checkToolMetric(data: ToolData, values: Readonly<Record<string, MetricValue>>, today: string, version: number): MetricCheck {
   const [y, m, d] = today.split("-").map(Number)
   const result = validateMetricForm(data.definition, metricInput(data.definition, values), {
     version: { id: `${data.slug}-v${version}`, name: `v${version}` },
@@ -69,7 +69,7 @@ export function checkB36Metric(data: ToolData, values: Readonly<Record<string, M
 }
 
 /** The age while the form is filled in, with its norm group, or null until both dates are valid and in order. */
-export function liveB36Age(definition: ToolDefinition, birthDate?: string, examinationDate?: string) {
+export function liveToolAge(definition: ToolDefinition, birthDate?: string, examinationDate?: string) {
   const age = birthDate && examinationDate ? liveAge(birthDate, examinationDate) : null
   if (!age) return null
   const g = ageGroupFor(age, definition.ageGroups)
@@ -249,7 +249,7 @@ export type { Age }
 export function caseResult(data: ToolData, c: ReferenceCase, today: string): B36Outcome {
   const fill = caseFill(data.definition, c, today)
   const metric = { birthDate: fill.birthDate, examinationDate: fill.examinationDate, sex: fill.sex, residence: "city", fatherEducation: "secondary", motherEducation: "higher", priorExam: "no", examiner: "Jan Testowy" }
-  const m = checkB36Metric(data, metric, today, 1)
+  const m = checkToolMetric(data, metric, today, 1)
   if (!m.ok) return { ok: false, error: Object.values(m.errors).join(" ") }
   const obsIds = new Set(data.definition.form.steps[0].fields.map((f) => f.id))
   const tests = Object.fromEntries(Object.entries(fill.values).filter(([k]) => !obsIds.has(k)))

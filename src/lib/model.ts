@@ -1,7 +1,7 @@
 /* In-memory prototype state: tools, versions, access codes, examinations. Invented data only. */
 import { useSyncExternalStore } from "react"
 /** @deprecated data.json is a trimmed copy; use src/data/tools/*.json via loadToolData (src/lib/tool-data.ts).
- *  Still read by DKCP (T03) and by the admin builder's B3/6 structure (T06); the portal's B3/6 runs on the domain. */
+ *  Still read by the admin builder's structure (T06); the portal runs both tools on the domain. */
 import raw from "@/data/data.json"
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -62,7 +62,6 @@ function dkcpDef(): Def {
   return { slug: "dkcp", name: "Diagnoza kompetencji czytania i pisania (DKCP)", ageGroups: p.ageGroups, metric: p.metric,
     form: { steps: p.form.steps.map((s: any) => ({ ...s, title: "Pomiar jakościowy" })) }, steps: [], indicators: [], resultsTable: [] }
 }
-export const DKCP_EXCLUSIVE: Record<string, string> = { C: "1", G: "1" } // spec: option 1 excludes 2–5 and back
 
 export type VStatus = "Aktywna" | "Szkic" | "Archiwalna"
 export type Version = { n: number; status: VStatus; def: Def; date: string }
@@ -95,13 +94,7 @@ export const BATCHES = [
 for (const b of BATCHES) for (let i = 0; i < b.n; i++) CODES.push({ code: makeCode(b.tool), tool: b.tool, batch: b.id, test: b.test, used: null })
 
 export type Exam = { id: string; tool: string; ver: number; code: string; test: boolean; date: string; age: string; months: number; sex: string; metric: any; raw: any; ans?: any; result: any; example: string | null; obs?: any; skipObs?: boolean }
-export const EXAMS: Exam[] = []
-;(function seedExams() {
-  // B3/6 examinations are seeded from the reference cases once the tool data are loaded (src/lib/seed-exams.ts).
-  const pc = CODES.find((x) => x.tool === "dkcp" && !x.test && !x.used)!; const d = new Date(); d.setDate(d.getDate() - 2)
-  pc.used = { date: d.toISOString().slice(0, 10), exam: "E200" }
-  EXAMS.push({ id: "E200", tool: "dkcp", ver: 1, code: pc.code, test: false, date: pc.used.date, age: "10;2", months: 122, sex: "female", metric: { firstName: "Ola", birthDate: "2016-03-14", examinationDate: pc.used.date, sex: "female", examiner: "A. Nowak" }, raw: {}, ans: D.pdjCase.input.answers, result: null, example: "pdj-02" })
-})()
+export const EXAMS: Exam[] = [] // seeded from the reference cases once the tool data are loaded (src/lib/seed-exams.ts)
 
 /* ---------- tiny store: mutate, then bump() so React re-renders ---------- */
 let tick = 0

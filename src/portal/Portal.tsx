@@ -12,10 +12,12 @@ import { Separator } from "@/components/ui/separator"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { confirm } from "@/components/confirm"
 import { DISC, MSG } from "@/lib/content"
-import { DKCP_EXCLUSIVE, FRAMES, ORDER, TOOLS, activeVersion, bump, fmt, go, numError, type Tool } from "@/lib/model"
+import { FRAMES, ORDER, TOOLS, activeVersion, bump, fmt, go, type Tool } from "@/lib/model"
 import { MetricField, Err, Hint } from "./fields"
-import { X, acceptCode, advance, checkMetric, computeB36, currentAge, dkcpErrors, saveExam, startExam, visible, type ExamState } from "./exam"
+import { X, acceptCode, advance, checkMetric, computeB36, computeDkcp, currentAge, startExam, visible, type ExamState } from "./exam"
 import { ageRangeText, b36Steps, checkStep, inactiveTests, numberError } from "@/lib/b36"
+import { checkDkcpStep, dkcpNumberError, dkcpStep, optionDisabled, toggle } from "@/lib/dkcp"
+import { SLUG_OF } from "@/lib/tool-data"
 import { useToolData } from "@/lib/use-tool-data"
 import type { AnswerItem } from "@/domain/tool-definition"
 import { ageGroupFor } from "@/domain/age"
@@ -105,7 +107,7 @@ export function PortalHome() {
 /* ---------------- tool intro ---------------- */
 export function ToolIntro({ k }: { k: string }) {
   const t = TOOLS[k]
-  const { data } = useToolData("b3-6") // B3/6 data start loading while the diagnostician reads the intro
+  const { data } = useToolData(SLUG_OF[k] ?? "b3-6") // the tool's data start loading while the diagnostician reads the intro
   if (!t) return <p>Nie znaleziono narzędzia.</p>
   return (
     <div className="mx-auto max-w-3xl animate-in fade-in-0">
@@ -118,7 +120,7 @@ export function ToolIntro({ k }: { k: string }) {
         ))}
       </div>
       <Notice tone="warning">Kod jest jednorazowy. Po jego zaakceptowaniu nie wracaj w przeglądarce do poprzedniej strony — wprowadzone dane zostaną utracone.</Notice>
-      <Button size="lg" className="mt-6 h-10 px-5 text-sm" onClick={() => { startExam(k, { data: k === "b36" ? data ?? undefined : undefined }); go(`#/t/${k}/badanie`) }}>Rozpocznij badanie <ArrowRightIcon data-icon="inline-end" /></Button>
+      <Button size="lg" className="mt-6 h-10 px-5 text-sm" onClick={() => { if (data) startExam(k, { data }); go(`#/t/${k}/badanie`) }}>Rozpocznij badanie <ArrowRightIcon data-icon="inline-end" /></Button>
     </div>
   )
 }
@@ -140,10 +142,9 @@ function Stepper({ E }: { E: ExamState }) {
   )
 }
 export function ExamView({ k }: { k: string }) {
-  const { data, error, retry } = useToolData("b3-6")
-  if (k === "b36" && !data) return <DataLoading error={error} retry={retry} />
-  const tData = k === "b36" ? data! : undefined
-  if (!X.exam || X.exam.tool !== k || X.exam.data !== tData) startExam(k, { data: tData, quiet: true })
+  const { data, error, retry } = useToolData(SLUG_OF[k] ?? "b3-6")
+  if (!data) return <DataLoading error={error} retry={retry} />
+  if (!X.exam || X.exam.tool !== k || X.exam.data !== data) startExam(k, { data, quiet: true })
   const E = X.exam!, t = TOOLS[E.tool], last = E.step === E.steps.length - 1
   let inner: ReactNode
   if (E.step === 0) inner = <MetricStep E={E} />
@@ -192,7 +193,7 @@ function MetricStep({ E }: { E: ExamState }) {
   const byId = Object.fromEntries(E.def.metric.fields.map((f: any) => [f.id, f]))
   const { age, group } = currentAge(E)
   const set = (id: string, v: any) => { E.metric[id] = v; if (E.showErr) { delete E.errs[id]; if (id === "birthDate" || id === "examinationDate") delete E.errs.age }; bump() }
-  const range = E.data ? ageRangeText(E.def) : TOOLS[E.tool].age
+  const range = ageRangeText(E.def)
   const tool = TOOLS[E.tool]
   const frames = FRAMES[E.tool] || [{ title: "Osoba badana", fields: E.def.metric.fields.map((f: any) => f.id), age: true }]
   const frameDone = (fr: any) => fr.fields.map((id: string) => byId[id]).filter((f: any) => f && visible(f, E.metric) && f.required !== false).every((f: any) => { const v = E.metric[f.id]; return v != null && v !== "" && !(Array.isArray(v) && !v.length) })
@@ -368,37 +369,61 @@ function ScoresStep({ E }: { E: ExamState }) {
   )
 }
 
-/* step 2 (DKCP): answers A–W */
+/* step 2 (DKCP): answers A–W — the one form step of the definition; the rules (optional A and J, B 0–150,
+   option 1 of C and G excludes the others) come from the definition through the domain */
+const optCls = "cursor-pointer gap-2 px-2 py-1.5 font-mono text-[13px] font-normal text-foreground/70 hover:bg-muted has-data-checked:bg-primary/5 has-data-checked:font-semibold has-data-checked:text-primary has-disabled:cursor-not-allowed has-disabled:opacity-40"
 function DkcpStep({ E }: { E: ExamState }) {
-  const fields: any[] = E.def.form.steps[0].fields
-  const req = fields.filter((f) => f.required !== false)
-  const filled = req.filter((f) => { const v = E.ans[f.id]; return f.kind === "number" ? !numError(f, v) : v && (!Array.isArray(v) || v.length) }).length
+  const st = dkcpStep(E.data, E.accepted!.demographics)
+  const req = st.items.filter((i) => i.required)
+  const isSet = (i: AnswerItem) => { const v = E.ans[i.id]; return i.kind === "number" ? String(v ?? "").trim() !== "" && !dkcpNumberError(i, v) : Array.isArray(v) ? v.length > 0 : !!v }
+  const filled = req.filter(isSet).length
+  const missing = new Set(E.showErr ? req.filter((i) => !isSet(i) && !E.errs[i.id]).map((i) => i.id) : [])
+  const focusFirst = () => setTimeout(() => (document.querySelector('[data-missing="true"] input, [aria-invalid="true"]') as HTMLElement | null)?.focus(), 30)
   const onNext = () => {
-    E.errs = dkcpErrors(E); E.showErr = true
-    if (Object.keys(E.errs).length) { bump(); return }
-    confirm({ title: MSG.confirm, icon: <ShieldWarningIcon />, cancel: "Chcę sprawdzić dane", ok: "Rozumiem, idź dalej", onOk: () => { saveExam(E); advance() } })
+    const r = checkDkcpStep(st, E.ans)
+    E.errs = {}
+    for (const i of st.items) { const m = dkcpNumberError(i, E.ans[i.id]); if (m) E.errs[i.id] = m }
+    if (r.status === "empty") { E.showErr = false; bump(); return confirm({ title: MSG.empty, icon: <InfoIcon />, cancel: "Chcę sprawdzić dane" }) }
+    if (r.status === "incomplete") { E.showErr = true; bump(); focusFirst(); return confirm({ title: MSG.partial, icon: <WarningIcon />, tone: "warning", body: <>Brakuje: <b className="text-foreground">{r.missing.join(", ")}</b>.</>, cancel: "Chcę sprawdzić dane" }) }
+    E.showErr = true
+    if (r.status !== "ok") { bump(); focusFirst(); return }
+    confirm({ title: MSG.confirm, icon: <ShieldWarningIcon />, cancel: "Chcę sprawdzić dane", ok: "Rozumiem, idź dalej", onOk: () => { computeDkcp(E); advance() } })
   }
+  const rangeErr = Object.keys(E.errs).length > 0
   return (
     <>
-      <p className={lead}><b>Pomiar jakościowy.</b> Zaznacz odpowiedzi zgodnie z arkuszem. Pozycje A i J są nieobowiązkowe. W C i G odpowiedź 1 wyklucza pozostałe.</p>
-      {E.showErr && Object.keys(E.errs).length > 0 && <div className="mb-4"><Notice tone="destructive">{MSG.partial}</Notice></div>}
+      <p className={lead}><b>{st.title}.</b> Zaznacz odpowiedzi zgodnie z arkuszem. Pozycje {req.length < st.items.length ? st.items.filter((i) => !i.required).map((i) => i.id).join(" i ") : "–"} są nieobowiązkowe. W pozycjach wielokrotnego wyboru odpowiedź 1 może wykluczać pozostałe — wtedy są wyszarzone.</p>
+      {E.showErr && rangeErr && <div className="mb-4"><Notice tone="destructive">{MSG.scores}</Notice></div>}
+      {E.showErr && !rangeErr && missing.size > 0 && <div className="mb-4"><Notice tone="destructive">{MSG.partial}</Notice></div>}
       <Card className="gap-0 py-0">
-        {fields.map((f, i) => {
-          const err = E.errs[f.id], v = E.ans[f.id]
+        {st.items.map((f, i) => {
+          const err = E.errs[f.id], v = E.ans[f.id], miss = missing.has(f.id)
           let ctl: ReactNode
-          if (f.kind === "number") ctl = <div className="flex items-center gap-2"><Input inputMode="numeric" aria-label={f.id} value={v ?? ""} aria-invalid={!!err || undefined} onChange={(e) => { E.ans[f.id] = e.target.value; bump() }} className="h-9 w-28 text-right font-mono text-sm md:text-sm" /><span className="font-mono text-xs text-muted-foreground">{f.min}–{f.max}</span></div>
-          else if (f.kind === "multiChoice") {
-            const arr: string[] = v || [], ex = DKCP_EXCLUSIVE[f.id]
-            ctl = <div className="flex flex-wrap gap-x-1 gap-y-0">{f.options.map((o: any) => {
-              const dis = !!ex && arr.length > 0 && ((arr.includes(ex) && o.value !== ex) || (!arr.includes(ex) && o.value === ex))
-              return <Label key={o.value} className="cursor-pointer gap-2 px-2 py-1.5 font-mono text-[13px] font-normal text-foreground/70 hover:bg-muted has-data-checked:bg-primary/5 has-data-checked:font-semibold has-data-checked:text-primary has-disabled:cursor-not-allowed has-disabled:opacity-40">
-                <Checkbox checked={arr.includes(o.value)} disabled={dis} onCheckedChange={(c) => { E.ans[f.id] = c ? (ex && o.value === ex ? [ex] : [...arr, o.value]) : arr.filter((x) => x !== o.value); bump() }} />{o.label}</Label>
-            })}</div>
-          } else ctl = <RadioGroup value={v ?? ""} onValueChange={(nv) => { E.ans[f.id] = nv; bump() }} className="flex flex-wrap gap-x-1 gap-y-0">{f.options.map((o: any) => <Label key={o.value} className="cursor-pointer gap-2 px-2 py-1.5 font-mono text-[13px] font-normal text-foreground/70 hover:bg-muted has-data-checked:bg-primary/5 has-data-checked:font-semibold has-data-checked:text-primary"><RadioGroupItem value={o.value} />{o.label}</Label>)}</RadioGroup>
+          if (f.kind === "number") ctl = (
+            <div className="flex items-center gap-2">
+              <Input inputMode="numeric" autoComplete="off" aria-label={f.label ?? f.id} value={v ?? ""} aria-invalid={!!err || undefined} aria-describedby={err ? "de-" + f.id : undefined}
+                onChange={(e) => { E.ans[f.id] = e.target.value; if (E.errs[f.id] && !dkcpNumberError(f, e.target.value)) delete E.errs[f.id]; bump() }}
+                onBlur={(e) => { const m = dkcpNumberError(f, e.target.value); if (m) E.errs[f.id] = m; else delete E.errs[f.id]; bump() }}
+                className="h-9 w-28 bg-background text-right font-mono text-sm md:text-sm" />
+              <span className="font-mono text-xs text-muted-foreground">{fmt(f.min)}–{fmt(f.max)}</span>
+            </div>
+          )
+          else if (f.kind === "multi") {
+            const arr: string[] = v || []
+            ctl = <div role="group" aria-labelledby={"d-" + f.id} className="flex flex-wrap gap-x-1 gap-y-0">{f.options.map((o) => (
+              <Label key={o} className={optCls}>
+                <Checkbox checked={arr.includes(o)} disabled={optionDisabled(f, arr, o)} onCheckedChange={(c) => { E.ans[f.id] = toggle(f, arr, o, !!c); bump() }} />{choiceLabel(f, o)}
+              </Label>
+            ))}</div>
+          } else ctl = (
+            <RadioGroup aria-labelledby={"d-" + f.id} value={v ?? ""} onValueChange={(nv) => { E.ans[f.id] = nv; bump() }} className="flex flex-wrap gap-x-1 gap-y-0">
+              {f.options.map((o) => <Label key={o} className={optCls}><RadioGroupItem value={o} />{choiceLabel(f, o)}</Label>)}
+            </RadioGroup>
+          )
           return (
-            <div key={f.id} className={cn("grid grid-cols-[52px_1fr] gap-3 px-4 py-2", i && "border-t", err && "bg-destructive/5 shadow-[inset_3px_0_0_var(--destructive)]")}>
-              <div className="pt-1.5 font-mono text-sm font-bold text-primary">{f.id}{f.required === false ? <span className="ml-0.5 text-[10px] font-normal text-muted-foreground">opc.</span> : ""}</div>
-              <div>{ctl}<Err>{err}</Err></div>
+            <div key={f.id} data-missing={miss || undefined} className={cn("grid grid-cols-[52px_1fr] gap-3 px-4 py-2", i && "border-t", (err || miss) && "bg-destructive/5 shadow-[inset_3px_0_0_var(--destructive)]")}>
+              <div id={"d-" + f.id} className="pt-1.5 font-mono text-sm font-bold text-primary">{f.label ?? f.id}{!f.required && <span className="ml-0.5 text-[10px] font-normal text-muted-foreground">opc.</span>}</div>
+              <div>{ctl}{err && <div id={"de-" + f.id}><Err>{err}</Err></div>}</div>
             </div>
           )
         })}

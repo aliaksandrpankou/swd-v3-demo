@@ -12,6 +12,9 @@ import { parseToolDefinition, type ToolDefinition } from "@/domain/tool-definiti
 
 export type ToolSlug = "b3-6" | "pdj"
 
+/** The prototype's tool key (route, codes) → the slug of the app's data. DKCP is `pdj` in the app; not renamed. */
+export const SLUG_OF: Record<string, ToolSlug> = { b36: "b3-6", dkcp: "pdj" }
+
 export interface ToolData {
   readonly slug: ToolSlug
   readonly definition: ToolDefinition

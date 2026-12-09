@@ -11,8 +11,10 @@ const TG = "border-white/20 bg-transparent px-2.5 text-xs text-white/70 hover:bg
 export function Bar({ admin }: { admin: boolean }) {
   const E = X.exam
   const inExam = !admin && !!E && location.hash.includes("/badanie") && E.step < E.steps.length - 1
-  const items = E?.tool === "dkcp" ? [{ value: "pdj-02", label: "przykład DKCP (pdj-02)" }]
-    : (E?.data?.cases ?? []).map((c) => ({ value: c.id, label: `${c.id} · wiek ${String(c.expected.age ?? "")} · ${c.input.sex === "Kobieta" ? "K" : "M"}` }))
+  const sex = (c: { input: Record<string, unknown> }) => (c.input.sex === "Kobieta" ? "K" : "M")
+  const items = (E?.data?.cases ?? []).map((c) => ({ value: c.id, label: E!.tool === "dkcp"
+    ? `${c.id} · ${sex(c)} · B ${String((c.input.answers as Record<string, unknown> | undefined)?.B ?? "")}`
+    : `${c.id} · wiek ${String(c.expected.age ?? "")} · ${sex(c)}` }))
   return (
     <div className="flex h-10 shrink-0 items-center gap-3 overflow-hidden bg-[oklch(0.2_0.03_262)] px-3.5 font-mono text-xs whitespace-nowrap text-white">
       <b>Prototyp SWD v3</b>
@@ -31,7 +33,7 @@ export function Bar({ admin }: { admin: boolean }) {
         </span>
       )}
       <span className="min-w-0 flex-1" />
-      <span className="truncate text-white/50 max-xl:hidden">Obliczenia B3/6: prawdziwe tabele norm klienta · 10/10 przypadków zgodnych</span>
+      <span className="truncate text-white/50 max-xl:hidden">Dane i obliczenia z aplikacji · B3/6 10/10 · DKCP 8/8 przypadków zgodnych</span>
       <Button variant="ghost" size="icon-sm" className="text-white/70 hover:bg-white/10 hover:text-white" title="Zablokuj prototyp" aria-label="Zablokuj prototyp" onClick={lockAgain}><LockSimpleIcon /></Button>
     </div>
   )

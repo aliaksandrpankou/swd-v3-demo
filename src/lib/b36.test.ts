@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { loadToolData, type ToolData } from "@/lib/tool-data"
-import { b36Steps, caseFill, checkB36Metric, checkStep, completeB36, inactiveTests, numberError, shiftToPast, type B36View } from "@/lib/b36"
+import { b36Steps, caseFill, checkToolMetric, checkStep, completeB36, inactiveTests, numberError, shiftToPast, type B36View } from "@/lib/b36"
 
 // What the B3/6 screens are fed with: the portal path (metric → behaviour → raw scores → result), on every
 // reference case, must give the STEN the client's calculator gives.
@@ -13,7 +13,7 @@ const metricOf = (birthDate: string, examinationDate: string, sex = "male") =>
 function runCase(id: string, observations: "case" | "skip" | Record<string, string> = "case"): B36View {
   const c = data.cases.find((x) => x.id === id)!
   const fill = caseFill(data.definition, c, TODAY)
-  const m = checkB36Metric(data, metricOf(fill.birthDate, fill.examinationDate, fill.sex), TODAY, 1)
+  const m = checkToolMetric(data, metricOf(fill.birthDate, fill.examinationDate, fill.sex), TODAY, 1)
   if (!m.ok) throw new Error(JSON.stringify(m.errors))
   const obsIds = new Set(data.definition.form.steps[0].fields.map((f) => f.id))
   const tests = Object.fromEntries(Object.entries(fill.values).filter(([k]) => !obsIds.has(k)))
@@ -77,7 +77,7 @@ describe("B3/6 report text", () => {
 })
 
 describe("B3/6 metric: age limits of the specification", () => {
-  const check = (birth: string, exam: string) => checkB36Metric(data, metricOf(birth, exam), TODAY, 1)
+  const check = (birth: string, exam: string) => checkToolMetric(data, metricOf(birth, exam), TODAY, 1)
   const groupOf = (birth: string, exam: string) => { const m = check(birth, exam); if (!m.ok) return null; const a = m.demographics.age; return data.definition.ageGroups.find((g) => { const [fy, fm] = g.from.split(";").map(Number); const [ty, tm] = g.to.split(";").map(Number); const n = a.years * 12 + a.months; return n >= fy * 12 + fm && n <= ty * 12 + tm })!.id }
   it.each([
     ["3;0", "2022-05-10", "2025-05-10", "g36-38"],
@@ -101,7 +101,7 @@ describe("B3/6 metric: age limits of the specification", () => {
   })
 
   it("a prior examination asks for its date and diagnosis; 'inne' asks what", () => {
-    const m = checkB36Metric(data, { ...metricOf("2021-01-01", "2025-05-10"), priorExam: "yes", diagnosis: ["other"] }, TODAY, 1)
+    const m = checkToolMetric(data, { ...metricOf("2021-01-01", "2025-05-10"), priorExam: "yes", diagnosis: ["other"] }, TODAY, 1)
     expect(m.ok).toBe(false)
     if (!m.ok) expect(Object.keys(m.errors).sort()).toEqual(["diagnosisOther", "priorExamDate"])
   })
