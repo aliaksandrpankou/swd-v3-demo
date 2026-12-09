@@ -66,8 +66,8 @@ export function PortalHome() {
   const [q, setQ] = useState("")
   const list = ORDER.map((k) => TOOLS[k]).filter((t) => activeVersion(t) && t.status !== "Szkic" && (t.short + " " + t.full).toLowerCase().includes(q.toLowerCase()))
   return (
-    <div className="grid gap-8 md:grid-cols-[1fr_1.15fr] animate-in fade-in-0">
-      <div>
+    <div className="grid grid-cols-1 gap-8 md:grid-cols-[1fr_1.15fr] animate-in fade-in-0">
+      <div className="min-w-0">
         <div className="mb-3 h-1 w-12 bg-primary" />
         <h1 className="mb-2 text-3xl font-bold tracking-tight">System Wsparcia Diagnosty</h1>
         <p className="mb-5 text-muted-foreground">Narzędzia online wspierające proces diagnozy i interpretacji wyników.</p>
@@ -75,7 +75,7 @@ export function PortalHome() {
           <b className="text-foreground">Kody są jednorazowe.</b> Po zaakceptowaniu kodu nie wracaj w przeglądarce do poprzedniej strony — kod i wprowadzone wyniki zostaną utracone i potrzebny będzie nowy kod.
         </Notice>
       </div>
-      <div className="flex flex-col gap-2.5">
+      <div className="flex min-w-0 flex-col gap-2.5">
         <div className="relative">
           <MagnifyingGlassIcon className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input aria-label="Szukaj narzędzia" placeholder="Szukaj narzędzia" value={q} onChange={(e) => setQ(e.target.value)} className="h-9 bg-background pl-8 text-sm md:text-sm" />
@@ -116,7 +116,7 @@ export function ToolIntro({ k }: { k: string }) {
           <div key={a} className="bg-background px-4 py-3"><div className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{a}</div><div className="font-mono font-semibold">{b}</div></div>
         ))}
       </div>
-      <Notice tone="warning">Kod jest jednorazowy. Po jego zaakceptowaniu nie wracaj w przeglądarce do poprzedniej strony — wprowadzone dane zostaną utracone.</Notice>
+      <Notice>Kod jest jednorazowy. Po jego zaakceptowaniu nie wracaj w przeglądarce do poprzedniej strony — wprowadzone dane zostaną utracone.</Notice>
       <Button size="lg" className="mt-6 h-10 px-5 text-sm" onClick={() => { if (data) startExam(k, { data }); go(`#/t/${k}/badanie`) }}>Rozpocznij badanie <ArrowRightIcon data-icon="inline-end" /></Button>
     </div>
   )
@@ -307,7 +307,7 @@ function ScoresStep({ E }: { E: ExamState }) {
   const anyRange = Object.values(E.errs).some((m) => m && m !== "To pole jest wymagane.")
   return (
     <>
-      <p className={lead}><b>Wyniki surowe testów.</b> Wpisz wyniki surowe (Ws) z arkusza odpowiedzi. Wiek <b className="font-mono">{E.age!.text}</b> — grupa norm <b className="font-mono">{g.from}–{g.to}</b>.</p>
+      <p className={lead}><b>Wyniki surowe testów.</b> Wpisz wyniki surowe (Ws) z arkusza odpowiedzi. Wiek <b className="font-mono">{E.age!.text}</b> — grupa norm <b className="font-mono whitespace-nowrap">{g.from}–{g.to}</b>.</p>
       {off.length > 0 && <div className="mb-4"><Notice>Testy nieprzeprowadzane w tym wieku są ukryte: <b>{off.map((f) => f.label.split(".")[0]).join(", ")}</b>.</Notice></div>}
       {E.showErr && nErr > 0 && <div className="mb-4"><Notice tone="destructive">{anyRange ? MSG.scores : MSG.form} Popraw pola: {nErr}.</Notice></div>}
       <ScoreRows items={st.items} values={E.raw} errs={E.errs} onChange={(id, v) => { E.raw[id] = v; bump() }} onError={(id, m) => { if (m) E.errs[id] = m; else delete E.errs[id]; bump() }} />

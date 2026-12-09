@@ -12,6 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Kbd } from "@/components/ui/kbd"
 import { Label } from "@/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -160,7 +161,9 @@ export function Builder({ k }: { k: string }) {
   const t = T(), v = editV(), a = activeVersion(t), list = issues(), e = list.filter((x) => x.l === "e").length, w = list.length - e
   const arch = v.status === "Archiwalna"
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-background">
+    <>
+    <NarrowScreen t={t} />
+    <div className="flex min-h-0 flex-1 flex-col bg-background max-md:hidden">
       <header className={cn("flex h-12 shrink-0 items-center gap-2 border-b px-2", arch && "bg-muted/50")}>
         <SidebarTrigger />
         <Button variant="ghost" size="icon-sm" nativeButton={false} render={<a href="#/admin" />} aria-label="Narzędzia"><ArrowLeftIcon /></Button>
@@ -194,10 +197,35 @@ export function Builder({ k }: { k: string }) {
               {!draftVersion(t) && <Button size="xs" onClick={newDraft}><PlusIcon data-icon="inline-start" />Nowa wersja</Button>}
             </div>
           )}
-          <div key={BS.node + v.n} className={cn("max-w-6xl p-4 pb-24 animate-in fade-in-0", ro() && "[&_input:disabled]:opacity-80")}><Canvas list={list} /></div>
+          <div key={BS.node + v.n} className={cn("max-w-6xl p-4 pb-24 animate-in fade-in-0 [&_[data-slot=table]]:text-[13px]", ro() && "[&_input:disabled]:opacity-80")}><Canvas list={list} /></div>
         </main>
-        {BS.right && <RightPanel rerender={rerender} />}
+        {/* properties and live preview belong to a screen with fields; logic, dictionary, cases and versions get the full width */}
+        {BS.right && stepFields(D(), BS.node) && <RightPanel rerender={rerender} />}
       </div>
+    </div>
+    </>
+  )
+}
+/** Below 768 px the builder's three panes do not fit: a clear message instead of a broken layout. */
+function NarrowScreen({ t }: { t: Tool }) {
+  return (
+    <div className="flex flex-1 flex-col bg-page md:hidden">
+      <header className="flex h-12 shrink-0 items-center gap-2 border-b bg-background px-2">
+        <SidebarTrigger />
+        <Button variant="ghost" size="icon-sm" nativeButton={false} render={<a href="#/admin" />} aria-label="Narzędzia"><ArrowLeftIcon /></Button>
+        <b className="truncate text-sm">{t.short}</b>
+      </header>
+      <Empty className="m-4 flex-none border bg-background">
+        <EmptyHeader>
+          <EmptyMedia variant="icon"><DesktopIcon /></EmptyMedia>
+          <EmptyTitle>Edycja narzędzia wymaga szerszego ekranu</EmptyTitle>
+          <EmptyDescription>Konstruktor ma strukturę, tabelę pól i podgląd obok siebie. Otwórz go na komputerze lub tablecie (co najmniej 768 px szerokości). Na telefonie możesz przetestować badanie.</EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent className="flex-row flex-wrap justify-center gap-2">
+          <Button variant="outline" nativeButton={false} render={<a href="#/admin" />}><ArrowLeftIcon data-icon="inline-start" />Lista narzędzi</Button>
+          <Button onClick={() => testTool(t.key)}><PlayIcon data-icon="inline-start" />Testuj {t.short}</Button>
+        </EmptyContent>
+      </Empty>
     </div>
   )
 }
@@ -229,7 +257,7 @@ function Tree({ list }: { list: Issue[] }) {
   const node = (id: string, label: ReactNode, ct?: number | null, kn?: string) => (
     <button key={id} onClick={() => { BS.node = id; BS.focus = 0; bump() }} className={cn("group flex w-full min-w-0 items-center gap-2 px-3 py-1.5 text-left text-xs text-foreground/75 transition-colors hover:bg-muted hover:text-foreground", BS.node === id && "bg-primary/10 font-semibold text-primary shadow-[inset_3px_0_0_var(--primary)] hover:bg-primary/10 hover:text-primary")}>
       {kn && <span className={cn("shrink-0 text-[10px] text-muted-foreground", BS.node === id && "text-primary/70")}>{kn}</span>}
-      <span className="min-w-0 flex-1 truncate">{label}</span>{mark(id)}
+      <span className="line-clamp-2 min-w-0 flex-1 leading-snug">{label}</span>{mark(id)}
       {ct != null && <span className={cn("bg-muted px-1.5 text-[10px] text-muted-foreground", BS.node === id && "bg-background text-primary")}>{ct}</span>}
     </button>
   )

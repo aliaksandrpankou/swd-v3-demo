@@ -29,7 +29,8 @@ export default function App() {
         </div>
       </Gate>
       <ConfirmHost />
-      <Toaster position="bottom-center" richColors closeButton />
+      {/* top: never over the sticky "Dalej" bar of the portal or the builder's "Opublikuj" */}
+      <Toaster position="top-center" offset={{ top: 52 }} mobileOffset={{ top: 48, left: 8, right: 8 }} richColors closeButton />
     </TooltipProvider>
   )
 }

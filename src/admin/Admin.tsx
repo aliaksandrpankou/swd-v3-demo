@@ -31,7 +31,7 @@ import { Builder, BS } from "./Builder"
 import { cn } from "cn"
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-export const th = "text-[10.5px] font-semibold tracking-wide text-muted-foreground uppercase"
+export const th = "text-[11px] font-semibold tracking-wide text-muted-foreground uppercase"
 export function dl(name: string, text: string, type = "application/json") { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click() }
 export function testTool(k: string) {
   const t = TOOLS[k], v = draftVersion(t) || activeVersion(t)
@@ -80,7 +80,7 @@ export function AdminApp({ h }: { h: string }) {
         {m && TOOLS[m[1]] ? <Builder k={m[1]} /> : (
           <div className="min-h-0 flex-1 overflow-auto">
             <div className="flex h-12 items-center gap-2 border-b bg-background px-3"><SidebarTrigger /><span className="text-xs text-muted-foreground">{act === "k" ? "Kody i badania" : "Narzędzia"}</span></div>
-            <div className="max-w-6xl p-6 pb-20 animate-in fade-in-0">{act === "k" ? <CodesPage /> : <ToolsPage />}</div>
+            <div className="max-w-6xl p-6 pb-20 animate-in fade-in-0 max-sm:p-4 [&_[data-slot=table]]:text-[13px]">{act === "k" ? <CodesPage /> : <ToolsPage />}</div>
           </div>
         )}
       </SidebarInset>
@@ -96,7 +96,7 @@ function toolStats(k: string) {
 function PageHead({ eyebrow, title, desc, action }: { eyebrow: string; title: string; desc: string; action?: React.ReactNode }) {
   return (
     <div className="mb-5 flex flex-wrap items-end gap-3">
-      <div className="flex-1"><div className="text-[10.5px] font-semibold tracking-widest text-primary uppercase">{eyebrow}</div><h1 className="mt-0.5 text-xl font-bold tracking-tight">{title}</h1><p className="text-xs text-muted-foreground">{desc}</p></div>
+      <div className="min-w-64 flex-1"><div className="text-[10.5px] font-semibold tracking-widest text-primary uppercase">{eyebrow}</div><h1 className="mt-0.5 text-xl font-bold tracking-tight">{title}</h1><p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted-foreground">{desc}</p></div>
       {action}
     </div>
   )
@@ -110,12 +110,12 @@ function ToolsPage() {
     <>
       <PageHead eyebrow="Narzędzia" title="Narzędzia diagnostyczne" desc="Kolejność kart = kolejność w portalu diagnosty. Przeciągnij kartę za uchwyt, aby ją zmienić." action={<Button onClick={() => setOpenNew(true)}><PlusIcon data-icon="inline-start" />Nowe narzędzie</Button>} />
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="relative w-72"><MagnifyingGlassIcon className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" /><Input placeholder="Szukaj narzędzia" value={q} onChange={(e) => setQ(e.target.value)} className="bg-background pl-8" aria-label="Szukaj narzędzia" /></div>
-        <ToggleGroup value={[st]} onValueChange={(v) => v[0] && setSt(v[0])} variant="outline" size="sm" className="bg-background">
+        <div className="relative w-72 max-sm:w-full"><MagnifyingGlassIcon className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" /><Input placeholder="Szukaj narzędzia" value={q} onChange={(e) => setQ(e.target.value)} className="bg-background pl-8" aria-label="Szukaj narzędzia" /></div>
+        <div className="max-w-full overflow-x-auto"><ToggleGroup value={[st]} onValueChange={(v) => v[0] && setSt(v[0])} variant="outline" size="sm" className="bg-background">
           {["Wszystkie", "Aktywne", "Szkice", "Prace techniczne"].map((s) => <ToggleGroupItem key={s} value={s} className="px-3 data-pressed:bg-primary/10 data-pressed:text-primary">{s}</ToggleGroupItem>)}
-        </ToggleGroup>
+        </ToggleGroup></div>
       </div>
-      <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(330px,1fr))]">
+      <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr))]">
         {list.map((t) => {
           const s = toolStats(t.key), a = activeVersion(t), dr = draftVersion(t), i = ORDER.indexOf(t.key) + 1
           return (
@@ -136,11 +136,11 @@ function ToolsPage() {
               </CardHeader>
               <CardContent className="grid grid-cols-3 border-y bg-muted/30 px-0">
                 {[[s.n30, "badań / 30 dni"], [s.all, "badań łącznie"], [s.free, "wolnych kodów"]].map(([n, l], j) => (
-                  <div key={j} className={cn("px-4 py-2.5", j < 2 && "border-r")}><b className={cn("block text-lg", j === 2 && (n as number) < 20 && "text-warning")}>{n}</b><span className="text-[10.5px] text-muted-foreground">{l}</span></div>
+                  <div key={j} className={cn("px-4 py-2.5", j < 2 && "border-r")}><b className={cn("block text-lg", j === 2 && (n as number) < 20 && "text-warning")}>{n}</b><span className="text-[11px] leading-tight text-muted-foreground">{l}</span></div>
                 ))}
               </CardContent>
-              <CardFooter className="gap-1.5 border-t-0 bg-transparent pt-0 pb-3">
-                <Button size="sm" render={<a href={`#/admin/t/${t.key}`} />}><PencilSimpleIcon data-icon="inline-start" />Edytuj</Button>
+              <CardFooter className="flex-wrap gap-1.5 border-t-0 bg-transparent pt-0 pb-3">
+                <Button size="sm" nativeButton={false} render={<a href={`#/admin/t/${t.key}`} />}><PencilSimpleIcon data-icon="inline-start" />Edytuj</Button>
                 <Button size="sm" variant="outline" onClick={() => testTool(t.key)}><PlayIcon data-icon="inline-start" />Testuj</Button>
                 <Button size="sm" variant="ghost" onClick={() => { CT.tool = t.key; go("#/admin/kody") }}><BarcodeIcon data-icon="inline-start" />Kody i badania</Button>
               </CardFooter>
