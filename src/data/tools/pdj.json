@@ -1,0 +1,1586 @@
+{
+  "slug": "pdj",
+  "number": 1,
+  "status": "published",
+  "definition": {
+    "schemaVersion": 1,
+    "slug": "pdj",
+    "name": "PDJ",
+    "version": 1,
+    "ageGroups": [
+      {
+        "id": "uczniowie",
+        "from": "7;0",
+        "to": "15;11"
+      }
+    ],
+    "metric": {
+      "fields": [
+        {
+          "id": "firstName",
+          "label": "Imię",
+          "required": true,
+          "doNotStore": true,
+          "kind": "text"
+        },
+        {
+          "id": "birthDate",
+          "label": "Data urodzenia",
+          "required": true,
+          "doNotStore": true,
+          "kind": "date"
+        },
+        {
+          "id": "sex",
+          "label": "Płeć",
+          "required": true,
+          "doNotStore": false,
+          "kind": "singleChoice",
+          "options": [
+            {
+              "value": "female",
+              "label": "Kobieta",
+              "excludesOthers": false
+            },
+            {
+              "value": "male",
+              "label": "Mężczyzna",
+              "excludesOthers": false
+            }
+          ]
+        },
+        {
+          "id": "residence",
+          "label": "Miejsce zamieszkania",
+          "required": true,
+          "doNotStore": false,
+          "kind": "singleChoice",
+          "options": [
+            {
+              "value": "city",
+              "label": "miasto",
+              "excludesOthers": false
+            },
+            {
+              "value": "village",
+              "label": "wieś",
+              "excludesOthers": false
+            }
+          ]
+        },
+        {
+          "id": "fatherEducation",
+          "label": "Wykształcenie ojca",
+          "required": true,
+          "doNotStore": false,
+          "kind": "singleChoice",
+          "options": [
+            {
+              "value": "primary",
+              "label": "podstawowe/gimnazjalne",
+              "excludesOthers": false
+            },
+            {
+              "value": "vocational",
+              "label": "zasadnicze zawodowe",
+              "excludesOthers": false
+            },
+            {
+              "value": "secondary",
+              "label": "średnie",
+              "excludesOthers": false
+            },
+            {
+              "value": "higher",
+              "label": "wyższe",
+              "excludesOthers": false
+            },
+            {
+              "value": "unknown",
+              "label": "brak danych",
+              "excludesOthers": false
+            }
+          ]
+        },
+        {
+          "id": "motherEducation",
+          "label": "Wykształcenie matki",
+          "required": true,
+          "doNotStore": false,
+          "kind": "singleChoice",
+          "options": [
+            {
+              "value": "primary",
+              "label": "podstawowe/gimnazjalne",
+              "excludesOthers": false
+            },
+            {
+              "value": "vocational",
+              "label": "zasadnicze zawodowe",
+              "excludesOthers": false
+            },
+            {
+              "value": "secondary",
+              "label": "średnie",
+              "excludesOthers": false
+            },
+            {
+              "value": "higher",
+              "label": "wyższe",
+              "excludesOthers": false
+            },
+            {
+              "value": "unknown",
+              "label": "brak danych",
+              "excludesOthers": false
+            }
+          ]
+        },
+        {
+          "id": "examiner",
+          "label": "Badający",
+          "required": true,
+          "doNotStore": true,
+          "kind": "text"
+        },
+        {
+          "id": "examinationDate",
+          "label": "Data badania",
+          "required": true,
+          "doNotStore": false,
+          "kind": "date"
+        }
+      ]
+    },
+    "form": {
+      "steps": [
+        {
+          "id": "odpowiedzi",
+          "title": "Pedagogiczna diagnoza umiejętności czytania i pisania u uczniów szkół podstawowych. Pomiar jakościowy",
+          "skippable": false,
+          "fields": [
+            {
+              "id": "A",
+              "label": "A",
+              "required": false,
+              "doNotStore": false,
+              "kind": "singleChoice",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "1",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "2",
+                  "label": "2",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "3",
+                  "label": "3",
+                  "excludesOthers": false
+                }
+              ]
+            },
+            {
+              "id": "B",
+              "label": "B",
+              "required": true,
+              "doNotStore": false,
+              "kind": "number",
+              "min": 0,
+              "max": 150,
+              "step": 1
+            },
+            {
+              "id": "C",
+              "label": "C",
+              "required": true,
+              "doNotStore": false,
+              "kind": "multiChoice",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "1",
+                  "excludesOthers": true
+                },
+                {
+                  "value": "2",
+                  "label": "2",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "3",
+                  "label": "3",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "4",
+                  "label": "4",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "5",
+                  "label": "5",
+                  "excludesOthers": false
+                }
+              ],
+              "listIntro": {
+                "male": "podczas czytania uczniowi zdarza się ",
+                "female": "podczas czytania uczennicy zdarza się "
+              }
+            },
+            {
+              "id": "D",
+              "label": "D",
+              "required": true,
+              "doNotStore": false,
+              "kind": "singleChoice",
+              "options": [
+                {
+                  "value": "1u",
+                  "label": "1u",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "1",
+                  "label": "1",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "2",
+                  "label": "2",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "3",
+                  "label": "3",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "4",
+                  "label": "4",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "5",
+                  "label": "5",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "6/7",
+                  "label": "6/7",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "8",
+                  "label": "8",
+                  "excludesOthers": false
+                }
+              ]
+            },
+            {
+              "id": "E",
+              "label": "E",
+              "required": true,
+              "doNotStore": false,
+              "kind": "singleChoice",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "1",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "2",
+                  "label": "2",
+                  "excludesOthers": false
+                }
+              ]
+            },
+            {
+              "id": "F",
+              "label": "F",
+              "required": true,
+              "doNotStore": false,
+              "kind": "singleChoice",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "1",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "2",
+                  "label": "2",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "3",
+                  "label": "3",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "4",
+                  "label": "4",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "5",
+                  "label": "5",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "6",
+                  "label": "6",
+                  "excludesOthers": false
+                }
+              ]
+            },
+            {
+              "id": "G",
+              "label": "G",
+              "required": true,
+              "doNotStore": false,
+              "kind": "multiChoice",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "1",
+                  "excludesOthers": true
+                },
+                {
+                  "value": "2",
+                  "label": "2",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "3",
+                  "label": "3",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "4",
+                  "label": "4",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "5",
+                  "label": "5",
+                  "excludesOthers": false
+                }
+              ],
+              "listIntro": {
+                "male": "Wystąpiły błędy polegające na ",
+                "female": "Wystąpiły błędy polegające na "
+              }
+            },
+            {
+              "id": "H",
+              "label": "H",
+              "required": true,
+              "doNotStore": false,
+              "kind": "singleChoice",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "1",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "2",
+                  "label": "2",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "3",
+                  "label": "3",
+                  "excludesOthers": false
+                }
+              ]
+            },
+            {
+              "id": "I",
+              "label": "I",
+              "required": true,
+              "doNotStore": false,
+              "kind": "singleChoice",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "1",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "2",
+                  "label": "2",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "3",
+                  "label": "3",
+                  "excludesOthers": false
+                }
+              ]
+            },
+            {
+              "id": "J",
+              "label": "J",
+              "required": false,
+              "doNotStore": false,
+              "kind": "multiChoice",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "1",
+                  "excludesOthers": false,
+                  "textKey": "2"
+                },
+                {
+                  "value": "2",
+                  "label": "2",
+                  "excludesOthers": false,
+                  "textKey": "3"
+                },
+                {
+                  "value": "3",
+                  "label": "3",
+                  "excludesOthers": false,
+                  "textKey": "4"
+                }
+              ],
+              "listIntro": {
+                "male": "Czytaniu głośnemu towarzyszą ",
+                "female": "Czytaniu głośnemu towarzyszą "
+              }
+            },
+            {
+              "id": "K",
+              "label": "K",
+              "required": true,
+              "doNotStore": false,
+              "kind": "singleChoice",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "1",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "2",
+                  "label": "2",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "3",
+                  "label": "3",
+                  "excludesOthers": false
+                }
+              ]
+            },
+            {
+              "id": "L",
+              "label": "L",
+              "required": true,
+              "doNotStore": false,
+              "kind": "singleChoice",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "1",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "2",
+                  "label": "2",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "3",
+                  "label": "3",
+                  "excludesOthers": false
+                }
+              ]
+            },
+            {
+              "id": "M",
+              "label": "M",
+              "required": true,
+              "doNotStore": false,
+              "kind": "singleChoice",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "1",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "2",
+                  "label": "2",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "3",
+                  "label": "3",
+                  "excludesOthers": false
+                }
+              ]
+            },
+            {
+              "id": "N",
+              "label": "N",
+              "required": true,
+              "doNotStore": false,
+              "kind": "singleChoice",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "1",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "2",
+                  "label": "2",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "3",
+                  "label": "3",
+                  "excludesOthers": false
+                }
+              ]
+            },
+            {
+              "id": "O",
+              "label": "O",
+              "required": true,
+              "doNotStore": false,
+              "kind": "singleChoice",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "1",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "2",
+                  "label": "2",
+                  "excludesOthers": false
+                }
+              ]
+            },
+            {
+              "id": "P",
+              "label": "P",
+              "required": true,
+              "doNotStore": false,
+              "kind": "singleChoice",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "1",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "2",
+                  "label": "2",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "3",
+                  "label": "3",
+                  "excludesOthers": false
+                }
+              ]
+            },
+            {
+              "id": "R",
+              "label": "R",
+              "required": true,
+              "doNotStore": false,
+              "kind": "singleChoice",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "1",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "2",
+                  "label": "2",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "3",
+                  "label": "3",
+                  "excludesOthers": false
+                }
+              ]
+            },
+            {
+              "id": "S",
+              "label": "S",
+              "required": true,
+              "doNotStore": false,
+              "kind": "singleChoice",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "1",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "2",
+                  "label": "2",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "3",
+                  "label": "3",
+                  "excludesOthers": false
+                }
+              ]
+            },
+            {
+              "id": "T",
+              "label": "T",
+              "required": true,
+              "doNotStore": false,
+              "kind": "singleChoice",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "1",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "2",
+                  "label": "2",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "3",
+                  "label": "3",
+                  "excludesOthers": false
+                }
+              ]
+            },
+            {
+              "id": "U",
+              "label": "U",
+              "required": true,
+              "doNotStore": false,
+              "kind": "singleChoice",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "1",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "2",
+                  "label": "2",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "3",
+                  "label": "3",
+                  "excludesOthers": false
+                }
+              ]
+            },
+            {
+              "id": "W",
+              "label": "W",
+              "required": true,
+              "doNotStore": false,
+              "kind": "singleChoice",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "1",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "2",
+                  "label": "2",
+                  "excludesOthers": false
+                },
+                {
+                  "value": "3",
+                  "label": "3",
+                  "excludesOthers": false
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "calculation": {
+      "tables": [
+        {
+          "key": "B",
+          "kind": "phrase"
+        }
+      ],
+      "indicators": [
+        {
+          "key": "rawB",
+          "label": "B (wynik surowy)"
+        },
+        {
+          "key": "phraseB",
+          "label": "B (opis poziomu)",
+          "caseKey": "B"
+        }
+      ],
+      "steps": [
+        {
+          "output": "rawB",
+          "kind": "sum",
+          "fields": [
+            "B"
+          ],
+          "emptyAs": 0
+        },
+        {
+          "output": "phraseB",
+          "kind": "rangePhrase",
+          "table": "B",
+          "input": "rawB"
+        }
+      ]
+    },
+    "report": {
+      "template": "Badanie przeprowadzono z wykorzystaniem „Pedagogicznej diagnostyki umiejętności czytania i pisania u uczniów szkół podstawowych”. Analizie poddano {?A}poziom znajomości liter, {/A}poziom czytania głośnego a także poprawność zapisu ze słuchu (na podstawie tzw. dyktanda) oraz jakość i czytelność pisma odręcznego.\n\n<A.> Tempo czytania głośnego odpowiada poziomowi <phraseB> klasy szkoły podstawowej. Badanie poprawności czytania głośnego wykazało, że <C>\n\nW próbie czytania tekstu narracyjnego uczeń wykonał zadanie odpowiadające poziomem trudności klasie <D>. Tekst odczytał w <E> tempie, <F>. <G>. <H.> Uczeń wykazał się <I> rozumieniem czytanych treści. <J.>\n\nW przeprowadzonym dyktandzie <K.> <L.> <M.> <N.>\n\nPrzeprowadzona ocena pisma odręcznego dokonana na podstawie analizy <O> wskazuje, że <P.> <R.> <S.> <T.> <U.> <W.>",
+      "templateFemale": "Badanie przeprowadzono z wykorzystaniem „Pedagogicznej diagnostyki umiejętności czytania i pisania u uczniów szkół podstawowych”. Analizie poddano {?A}poziom znajomości liter, {/A}poziom czytania głośnego a także poprawność zapisu ze słuchu (na podstawie tzw. dyktanda) oraz jakość i czytelność pisma odręcznego.\n\n<A.> Tempo czytania głośnego odpowiada poziomowi <phraseB> klasy szkoły podstawowej. Badanie poprawności czytania głośnego wykazało, że <C>\n\nW próbie czytania tekstu narracyjnego uczennica wykonała zadanie odpowiadające poziomem trudności klasie <D>. Tekst odczytała w <E> tempie, <F>. <G>. <H.> Uczennica wykazała się <I> rozumieniem czytanych treści. <J.>\n\nW przeprowadzonym dyktandzie <K.> <L.> <M.> <N.>\n\nPrzeprowadzona ocena pisma odręcznego dokonana na podstawie analizy <O> wskazuje, że <P.> <R.> <S.> <T.> <U.> <W.>",
+      "bySex": true,
+      "texts": [],
+      "header": [
+        [
+          {
+            "label": "Imię:",
+            "field": "firstName"
+          },
+          {
+            "label": "Diagnosta",
+            "field": "examiner"
+          }
+        ],
+        [
+          {
+            "label": "Wiek:",
+            "field": "age"
+          }
+        ],
+        [
+          {
+            "label": "Data urodzenia:",
+            "field": "birthDate"
+          },
+          {
+            "label": "Data badania:",
+            "field": "examinationDate"
+          }
+        ]
+      ],
+      "resultsTable": {
+        "rows": []
+      }
+    }
+  },
+  "tables": {
+    "norm": {},
+    "interval": {},
+    "phrase": {
+      "B": {
+        "name": "B",
+        "ranges": [
+          {
+            "from": 0,
+            "to": 18,
+            "phrase": "istotnie poniżej oczekiwanego od ucznia pierwszej"
+          },
+          {
+            "from": 19,
+            "to": 22,
+            "phrase": "nieco niższemu niż typowy dla ucznia pierwszej"
+          },
+          {
+            "from": 23,
+            "to": 29,
+            "phrase": "pierwszej"
+          },
+          {
+            "from": 30,
+            "to": 33,
+            "phrase": "nieco wyższemu niż typowy dla pierwszej"
+          },
+          {
+            "from": 34,
+            "to": 41,
+            "phrase": "pomiędzy typowym poziomem ucznia pierwszej i drugiej"
+          },
+          {
+            "from": 42,
+            "to": 44,
+            "phrase": "nieco niższemu niż typowy dla ucznia drugiej"
+          },
+          {
+            "from": 45,
+            "to": 53,
+            "phrase": "typowemu dla klasy drugiej i nieco niższemu poziomowi niż typowy trzeciej"
+          },
+          {
+            "from": 54,
+            "to": 55,
+            "phrase": "typowemu dla ucznia II-III"
+          },
+          {
+            "from": 56,
+            "to": 57,
+            "phrase": "typowemu dla ucznia trzeciej"
+          },
+          {
+            "from": 58,
+            "to": 63,
+            "phrase": "typowemu dla klasy trzeciej i nieco niższemu niż typowy poziom czwartej"
+          },
+          {
+            "from": 64,
+            "to": 66,
+            "phrase": "typowemu dla ucznia III-IV"
+          },
+          {
+            "from": 67,
+            "to": 77,
+            "phrase": "typowemu dla ucznia IV-V"
+          },
+          {
+            "from": 78,
+            "to": 79,
+            "phrase": "typowemu dla ucznia piątej"
+          },
+          {
+            "from": 80,
+            "to": 80,
+            "phrase": "pomiędzy typowym poziomem ucznia piątej i szóstej"
+          },
+          {
+            "from": 81,
+            "to": 82,
+            "phrase": "typowemu dla klasy szóstej"
+          },
+          {
+            "from": 83,
+            "to": 85,
+            "phrase": "typowemu dla ucznia VI-VII"
+          },
+          {
+            "from": 86,
+            "to": 103,
+            "phrase": "typowemu dla ucznia VII-VIII"
+          },
+          {
+            "from": 104,
+            "to": 128,
+            "phrase": "istotnie powyżej typowego poziomu ósmej"
+          },
+          {
+            "from": 129,
+            "to": 150,
+            "phrase": "zdecydowanie powyżej typowego poziomu ósmej"
+          }
+        ]
+      }
+    }
+  },
+  "dictionary": {
+    "D1u": {
+      "female": "pierwszej (z uproszczoną wersją tekstu)",
+      "male": "pierwszej (z uproszczoną wersją tekstu)"
+    },
+    "A1": {
+      "female": "Uczennica wykazała się pełną znajomością liter.",
+      "male": "Uczeń wykazał się pełną znajomością liter."
+    },
+    "C1": {
+      "female": "uczennica odczytuje słowa prawidłowo",
+      "male": "uczeń odczytuje słowa prawidłowo"
+    },
+    "D1": {
+      "female": "pierwszej",
+      "male": "pierwszej"
+    },
+    "E1": {
+      "female": "prawidłowym",
+      "male": "prawidłowym"
+    },
+    "F1": {
+      "female": "techniką całościową",
+      "male": "techniką całościową"
+    },
+    "H1": {
+      "female": "Czytając uczennica zmienia ton głosu zgodnie z treścią, stosuje poprawne akcenty, rozróżnia pytania, wykrzyknienia i dialogi. Czyta płynnie i zrozumiale dla słuchacza.",
+      "male": "Czytając uczeń zmienia ton głosu zgodnie z treścią, stosuje poprawne akcenty, rozróżnia pytania, wykrzyknienia i dialogi. Czyta płynnie i zrozumiale dla słuchacza."
+    },
+    "I1": {
+      "female": "pełnym",
+      "male": "pełnym"
+    },
+    "K1": {
+      "female": "uczennica nie popełniła błędów ortograficznych.",
+      "male": "uczeń nie popełnił błędów ortograficznych."
+    },
+    "N1": {
+      "female": "Błędy interpunkcyjne nie wystąpiły.",
+      "male": "Błędy interpunkcyjne nie wystąpiły."
+    },
+    "O1": {
+      "female": "dyktanda",
+      "male": "dyktanda"
+    },
+    "P1": {
+      "female": "uczennica pisze starannie – tekst jest schludny, pozbawiony zbędnych poprawek, skreśleń i zabrudzeń.",
+      "male": "uczeń pisze starannie – tekst jest schludny, pozbawiony zbędnych poprawek, skreśleń i zabrudzeń."
+    },
+    "R1": {
+      "female": "Całość zapisu jest w pełni czytelna – tekst można odczytać płynnie i bez trudności.",
+      "male": "Całość zapisu jest w pełni czytelna – tekst można odczytać płynnie i bez trudności."
+    },
+    "S1": {
+      "female": "Uczennica pisze litery w sposób wyraźny i jednoznaczny. Wszystkie znaki są łatwe do rozpoznania i nie budzą wątpliwości co do ich kształtu.",
+      "male": "Uczeń pisze litery w sposób wyraźny i jednoznaczny. Wszystkie znaki są łatwe do rozpoznania i nie budzą wątpliwości co do ich kształtu."
+    },
+    "T1": {
+      "female": "Litery pisane są proporcjonalnie, ich wielkość jest spójna, a różnice między małymi i wielkimi literami są zachowane zgodnie z zasadami pisma.",
+      "male": "Litery pisane są proporcjonalnie, ich wielkość jest spójna, a różnice między małymi i wielkimi literami są zachowane zgodnie z zasadami pisma."
+    },
+    "U1": {
+      "female": "Pismo jest równomierne, a wyrazy zachowują naturalny rytm i przejrzystość.",
+      "male": "Pismo jest równomierne, a wyrazy zachowują naturalny rytm i przejrzystość."
+    },
+    "W1": {
+      "female": "Uczennica konsekwentnie utrzymuje jednolity kierunek pisma – litery są proste lub spójnie pochylone, bez większych zakłóceń.",
+      "male": "Uczeń konsekwentnie utrzymuje jednolity kierunek pisma – litery są proste lub spójnie pochylone, bez większych zakłóceń."
+    },
+    "A2": {
+      "female": "Uczennica zna większość liter, jednak zdarza jej się jeszcze mylić część z nich.",
+      "male": "Uczeń zna większość liter, jednak zdarza mu się jeszcze mylić część z nich."
+    },
+    "C2": {
+      "female": "opuszczać pojedyncze elementy tekstu (głoski, sylaby, wyrazy)",
+      "male": "opuszczać pojedyncze elementy tekstu (głoski, sylaby, wyrazy)"
+    },
+    "D2": {
+      "female": "drugiej",
+      "male": "drugiej"
+    },
+    "E2": {
+      "female": "wolnym",
+      "male": "wolnym"
+    },
+    "F2": {
+      "female": "techniką całościową niekiedy podpierając się sylabizowaniem",
+      "male": "techniką całościową niekiedy podpierając się sylabizowaniem"
+    },
+    "G2": {
+      "female": "opuszczaniu głosek, sylab bądź wyrazów",
+      "male": "opuszczaniu głosek, sylab bądź wyrazów"
+    },
+    "H2": {
+      "female": "Czytając uczennica zazwyczaj zachowuje odpowiednią melodię zdań, ale zdarza się brak pauz, płaskość głosu lub sztywność. Potrzebuje jeszcze wsparcia w interpretacji tekstu.",
+      "male": "Czytając uczeń zazwyczaj zachowuje odpowiednią melodię zdań, ale zdarza się brak pauz, płaskość głosu lub sztywność. Potrzebuje jeszcze wsparcia w interpretacji tekstu."
+    },
+    "I2": {
+      "female": "częściowym",
+      "male": "częściowym"
+    },
+    "J2": {
+      "female": "oznaki napięcia emocjonalnego",
+      "male": "oznaki napięcia emocjonalnego"
+    },
+    "K2": {
+      "female": "uczennica popełniła niewielką liczbę błędów ortograficznych.",
+      "male": "uczeń popełnił niewielką liczbę błędów ortograficznych."
+    },
+    "L2": {
+      "female": "Pojawiło się kilka błędów fonologicznych.",
+      "male": "Pojawiło się kilka błędów fonologicznych."
+    },
+    "M2": {
+      "female": "W części zapisanych przez uczennicę słów wystąpiły błędy morfologiczne.",
+      "male": "W części zapisanych przez ucznia słów wystąpiły błędy morfologiczne."
+    },
+    "N2": {
+      "female": "Wystąpiło kilka błędów interpunkcyjnych.",
+      "male": "Wystąpiło kilka błędów interpunkcyjnych."
+    },
+    "O2": {
+      "female": "wybranych zeszytów szkolnych",
+      "male": "wybranych zeszytów szkolnych"
+    },
+    "P2": {
+      "female": "uczennica pisze umiarkowanie estetycznie. Widoczne są drobne poprawki lub nieregularności.",
+      "male": "uczeń pisze umiarkowanie estetycznie. Widoczne są drobne poprawki lub nieregularności."
+    },
+    "R2": {
+      "female": "Pismo jest częściowo nieczytelne. Niektóre fragmenty wymagają większego skupienia lub domyślania się treści.",
+      "male": "Pismo jest częściowo nieczytelne. Niektóre fragmenty wymagają większego skupienia lub domyślania się treści."
+    },
+    "S2": {
+      "female": "Niektóre litery są zapisane nieprecyzyjnie i mogą sprawiać trudność w rozpoznaniu.",
+      "male": "Niektóre litery są zapisane nieprecyzyjnie i mogą sprawiać trudność w rozpoznaniu."
+    },
+    "T2": {
+      "female": "Uczennica popełnia pojedyncze błędy proporcjonalności – niektóre litery są zbyt duże lub zbyt małe.",
+      "male": "Uczeń popełnia pojedyncze błędy proporcjonalności – niektóre litery są zbyt duże lub zbyt małe."
+    },
+    "U2": {
+      "female": "Uczennica nie zawsze zachowuje właściwe odstępy między literami.",
+      "male": "Uczeń nie zawsze zachowuje właściwe odstępy między literami."
+    },
+    "W2": {
+      "female": "Pismo uczennicy bywa nierówne. Występują drobne wahania w nachyleniu lub wysokości liter, ale nie wpływa to znacząco na czytelność.",
+      "male": "Pismo ucznia bywa nierówne. Występują drobne wahania w nachyleniu lub wysokości liter, ale nie wpływa to znacząco na czytelność."
+    },
+    "A3": {
+      "female": "Uczennica nie zna jeszcze większości liter.",
+      "male": "Uczeń nie zna jeszcze większości liter."
+    },
+    "C3": {
+      "female": "zamieniać kolejność liter w wyrazach",
+      "male": "zamieniać kolejność liter w wyrazach"
+    },
+    "D3": {
+      "female": "trzeciej",
+      "male": "trzeciej"
+    },
+    "F3": {
+      "female": "sylabizując cześć słów",
+      "male": "sylabizując cześć słów"
+    },
+    "G3": {
+      "female": "zamianie kolejności liter w wyrazach",
+      "male": "zamianie kolejności liter w wyrazach"
+    },
+    "H3": {
+      "female": "Uczennica czyta płasko, bez akcentowania, bez wyraźnych przerw między zdaniami. Trudno odczytać emocje lub intencje zawarte w tekście.",
+      "male": "Uczeń czyta płasko, bez akcentowania, bez wyraźnych przerw między zdaniami. Trudno odczytać emocje lub intencje zawarte w tekście."
+    },
+    "I3": {
+      "female": "niewielkim",
+      "male": "niewielkim"
+    },
+    "J3": {
+      "female": "prośby o pomoc",
+      "male": "prośby o pomoc"
+    },
+    "K3": {
+      "female": "uczennica popełniła znaczną liczbę błędów ortograficznych.",
+      "male": "uczeń popełnił znaczną liczbę błędów ortograficznych."
+    },
+    "L3": {
+      "female": "Wystąpiło wiele błędów fonologicznych.",
+      "male": "Wystąpiło wiele błędów fonologicznych."
+    },
+    "M3": {
+      "female": "W wielu zapisanych przez uczennicę słowach wystąpiły błędy morfologiczne.",
+      "male": "W wielu zapisanych przez ucznia słowach wystąpiły błędy morfologiczne."
+    },
+    "N3": {
+      "female": "Wystąpiło wiele błędów fonologicznych.",
+      "male": "Wystąpiło wiele błędów fonologicznych."
+    },
+    "P3": {
+      "female": "estetyka pisma jest niska – w tekście widoczne są liczne poprawki i skreślenia. Brak dbałości o wygląd zapisu.",
+      "male": "estetyka pisma jest niska – w tekście widoczne są liczne poprawki i skreślenia. Brak dbałości o wygląd zapisu."
+    },
+    "R3": {
+      "female": "Pismo jest w dużej mierze nieczytelne, odczytanie tekstu jest utrudnione lub niemożliwe.",
+      "male": "Pismo jest w dużej mierze nieczytelne, odczytanie tekstu jest utrudnione lub niemożliwe."
+    },
+    "S3": {
+      "female": "Większość znaków jest nieczytelna lub trudna do zidentyfikowania.",
+      "male": "Większość znaków jest nieczytelna lub trudna do zidentyfikowania."
+    },
+    "T3": {
+      "female": "Proporcje liter są zaburzone. Występuje mylenie małych i wielkich liter oraz brak konsekwencji w wielkości znaków.",
+      "male": "Proporcje liter są zaburzone. Występuje mylenie małych i wielkich liter oraz brak konsekwencji w wielkości znaków."
+    },
+    "U3": {
+      "female": "Uczennica ma trudności z zachowaniem odpowiedniego zagęszczenia liter, co znacznie utrudnia czytanie.",
+      "male": "Uczeń ma trudności z zachowaniem odpowiedniego zagęszczenia liter, co znacznie utrudnia czytanie."
+    },
+    "W3": {
+      "female": "Zapis jest nieregularny i rozchwiany. Brak wyraźnego kierunku i rytmu pisma utrudnia odbiór tekstu.",
+      "male": "Zapis jest nieregularny i rozchwiany. Brak wyraźnego kierunku i rytmu pisma utrudnia odbiór tekstu."
+    },
+    "C4": {
+      "female": "mylić poszczególne litery",
+      "male": "mylić poszczególne litery"
+    },
+    "D4": {
+      "female": "czwartej",
+      "male": "czwartej"
+    },
+    "F4": {
+      "female": "głoskując częśc słów",
+      "male": "głoskując częśc słów"
+    },
+    "G4": {
+      "female": "myleniu liter",
+      "male": "myleniu liter"
+    },
+    "J4": {
+      "female": "oznaki frustracji i wycofania",
+      "male": "oznaki frustracji i wycofania"
+    },
+    "C5": {
+      "female": "błędnie odczytywać wyrazy, końcówki - pojawiają się zniekształcenia",
+      "male": "błędnie odczytywać wyrazy, końcówki - pojawiają się zniekształcenia"
+    },
+    "D5": {
+      "female": "piątej",
+      "male": "piątej"
+    },
+    "F5": {
+      "female": "posługując się techniką mieszaną",
+      "male": "posługując się techniką mieszaną"
+    },
+    "G5": {
+      "female": "błędnym odczytywaniu wyrazów, końcówek i zniekształceniach",
+      "male": "błędnym odczytywaniu wyrazów, końcówek i zniekształceniach"
+    },
+    "F6": {
+      "female": "z wyraźnymi trudnościami w zakresie syntezy.",
+      "male": "z wyraźnymi trudnościami w zakresie syntezy."
+    },
+    "D6/7": {
+      "female": "szóstej i siódmej.",
+      "male": "szóstej i siódmej."
+    },
+    "D8": {
+      "female": "ósmej.",
+      "male": "ósmej."
+    }
+  },
+  "cases": [
+    {
+      "id": "pdj-01",
+      "tool": "pdj",
+      "input": {
+        "sex": "Mężczyzna",
+        "answers": {
+          "A": "3",
+          "B": 150,
+          "C": [
+            "2",
+            "4"
+          ],
+          "D": "4",
+          "E": "1",
+          "F": "4",
+          "G": [
+            "2"
+          ],
+          "H": "3",
+          "I": "1",
+          "J": [],
+          "K": "3",
+          "L": "3",
+          "M": "3",
+          "N": "3",
+          "O": "2",
+          "P": "3",
+          "R": "3",
+          "S": "3",
+          "T": "3",
+          "U": "3",
+          "W": "3"
+        }
+      },
+      "expected": {
+        "B": "zdecydowanie powyżej typowego poziomu ósmej",
+        "text": "Badanie przeprowadzono z wykorzystaniem „Pedagogicznej diagnostyki umiejętności czytania i pisania u uczniów szkół podstawowych”. Analizie poddano poziom znajomości liter, poziom czytania głośnego a także poprawność zapisu ze słuchu (na podstawie tzw. dyktanda) oraz jakość i czytelność pisma odręcznego.\n\nUczeń nie zna jeszcze większości liter. Tempo czytania głośnego odpowiada poziomowi zdecydowanie powyżej typowego poziomu ósmej klasy szkoły podstawowej. Badanie poprawności czytania głośnego wykazało, że podczas czytania uczniowi zdarza się opuszczać pojedyncze elementy tekstu (głoski, sylaby, wyrazy), mylić poszczególne litery.\n\nW próbie czytania tekstu narracyjnego uczeń wykonał zadanie odpowiadające poziomem trudności klasie czwartej. Tekst odczytał w prawidłowym tempie, głoskując część słów. Wystąpiły błędy polegające na opuszczaniu głosek, sylab bądź wyrazów. Uczeń czyta płasko, bez akcentowania, bez wyraźnych przerw między zdaniami. Trudno odczytać emocje lub intencje zawarte w tekście. Uczeń wykazał się pełnym rozumieniem czytanych treści.\n\nW przeprowadzonym dyktandzie uczeń popełnił znaczną liczbę błędów ortograficznych. Wystąpiło wiele błędów fonologicznych. W wielu zapisanych przez ucznia słowach wystąpiły błędy morfologiczne. Wystąpiło wiele błędów fonologicznych.\n\nPrzeprowadzona ocena pisma odręcznego dokonana na podstawie analizy wybranych zeszytów szkolnych wskazuje, że estetyka pisma jest niska – w tekście widoczne są liczne poprawki i skreślenia. Brak dbałości o wygląd zapisu. Pismo jest w dużej mierze nieczytelne, odczytanie tekstu jest utrudnione lub niemożliwe. Większość znaków jest nieczytelna lub trudna do zidentyfikowania. Proporcje liter są zaburzone. Występuje mylenie małych i wielkich liter oraz brak konsekwencji w wielkości znaków. Uczeń ma trudności z zachowaniem odpowiedniego zagęszczenia liter, co znacznie utrudnia czytanie. Zapis jest nieregularny i rozchwiany. Brak wyraźnego kierunku i rytmu pisma utrudnia odbiór tekstu."
+      },
+      "source": "Client calculator tests/fixtures/pdj/client/kalkulator-2026-06-24.xlsx, recalculated with LibreOffice for these answers (LibreOffice reproduces the calculator's own saved result exactly).",
+      "adjustments": [
+        "First paragraph replaced by the text of the client's change of 2026-09-01 (docs/kb/sources/pdj/PDJ - aktualizacja 2026-09-01.md); the calculator predates it.",
+        "Space added between the Table B phrase and 'klasy': the specification reads '<B> klasy szkoły podstawowej', the calculator glues them ('…ósmejklasy')."
+      ],
+      "calculatorText": "Badanie przeprowadzono z wykorzystaniem „Pedagogicznej diagnostyki umiejętności czytania i pisania u uczniów szkół podstawowych”. Analizie poddano poziom znajomości liter, poziom czytania głośnego a także poprawność zapisu oraz jakość pisma odręcznego.\n\nUczeń nie zna jeszcze większości liter. Tempo czytania głośnego odpowiada poziomowi zdecydowanie powyżej typowego poziomu ósmejklasy szkoły podstawowej. Badanie poprawności czytania głośnego wykazało, że podczas czytania uczniowi zdarza się opuszczać pojedyncze elementy tekstu (głoski, sylaby, wyrazy), mylić poszczególne litery.\n\nW próbie czytania tekstu narracyjnego uczeń wykonał zadanie odpowiadające poziomem trudności klasie czwartej. Tekst odczytał w prawidłowym tempie, głoskując część słów. Wystąpiły błędy polegające na opuszczaniu głosek, sylab bądź wyrazów. Uczeń czyta płasko, bez akcentowania, bez wyraźnych przerw między zdaniami. Trudno odczytać emocje lub intencje zawarte w tekście. Uczeń wykazał się pełnym rozumieniem czytanych treści.\n\nW przeprowadzonym dyktandzie uczeń popełnił znaczną liczbę błędów ortograficznych. Wystąpiło wiele błędów fonologicznych. W wielu zapisanych przez ucznia słowach wystąpiły błędy morfologiczne. Wystąpiło wiele błędów fonologicznych.\n\nPrzeprowadzona ocena pisma odręcznego dokonana na podstawie analizy wybranych zeszytów szkolnych wskazuje, że estetyka pisma jest niska – w tekście widoczne są liczne poprawki i skreślenia. Brak dbałości o wygląd zapisu. Pismo jest w dużej mierze nieczytelne, odczytanie tekstu jest utrudnione lub niemożliwe. Większość znaków jest nieczytelna lub trudna do zidentyfikowania. Proporcje liter są zaburzone. Występuje mylenie małych i wielkich liter oraz brak konsekwencji w wielkości znaków. Uczeń ma trudności z zachowaniem odpowiedniego zagęszczenia liter, co znacznie utrudnia czytanie. Zapis jest nieregularny i rozchwiany. Brak wyraźnego kierunku i rytmu pisma utrudnia odbiór tekstu."
+    },
+    {
+      "id": "pdj-02",
+      "tool": "pdj",
+      "input": {
+        "sex": "Kobieta",
+        "answers": {
+          "A": "3",
+          "B": 56,
+          "C": [
+            "2",
+            "4"
+          ],
+          "D": "4",
+          "E": "2",
+          "F": "4",
+          "G": [
+            "2",
+            "4"
+          ],
+          "H": "3",
+          "I": "3",
+          "J": [
+            "1",
+            "2",
+            "3"
+          ],
+          "K": "3",
+          "L": "3",
+          "M": "3",
+          "N": "3",
+          "O": "2",
+          "P": "3",
+          "R": "3",
+          "S": "3",
+          "T": "3",
+          "U": "3",
+          "W": "3"
+        }
+      },
+      "expected": {
+        "B": "typowemu dla ucznia trzeciej",
+        "text": "Badanie przeprowadzono z wykorzystaniem „Pedagogicznej diagnostyki umiejętności czytania i pisania u uczniów szkół podstawowych”. Analizie poddano poziom znajomości liter, poziom czytania głośnego a także poprawność zapisu ze słuchu (na podstawie tzw. dyktanda) oraz jakość i czytelność pisma odręcznego.\n\nUczennica nie zna jeszcze większości liter. Tempo czytania głośnego odpowiada poziomowi typowemu dla ucznia trzeciej klasy szkoły podstawowej. Badanie poprawności czytania głośnego wykazało, że podczas czytania uczennicy zdarza się opuszczać pojedyncze elementy tekstu (głoski, sylaby, wyrazy), mylić poszczególne litery.\n\nW próbie czytania tekstu narracyjnego uczennica wykonała zadanie odpowiadające poziomem trudności klasie czwartej. Tekst odczytała w wolnym tempie, głoskując część słów. Wystąpiły błędy polegające na opuszczaniu głosek, sylab bądź wyrazów, myleniu liter. Uczennica czyta płasko, bez akcentowania, bez wyraźnych przerw między zdaniami. Trudno odczytać emocje lub intencje zawarte w tekście. Uczennica wykazała się niewielkim rozumieniem czytanych treści. Czytaniu głośnemu towarzyszą oznaki napięcia emocjonalnego, prośby o pomoc, oznaki frustracji i wycofania.\n\nW przeprowadzonym dyktandzie uczennica popełniła znaczną liczbę błędów ortograficznych. Wystąpiło wiele błędów fonologicznych. W wielu zapisanych przez uczennicę słowach wystąpiły błędy morfologiczne. Wystąpiło wiele błędów fonologicznych.\n\nPrzeprowadzona ocena pisma odręcznego dokonana na podstawie analizy wybranych zeszytów szkolnych wskazuje, że estetyka pisma jest niska – w tekście widoczne są liczne poprawki i skreślenia. Brak dbałości o wygląd zapisu. Pismo jest w dużej mierze nieczytelne, odczytanie tekstu jest utrudnione lub niemożliwe. Większość znaków jest nieczytelna lub trudna do zidentyfikowania. Proporcje liter są zaburzone. Występuje mylenie małych i wielkich liter oraz brak konsekwencji w wielkości znaków. Uczennica ma trudności z zachowaniem odpowiedniego zagęszczenia liter, co znacznie utrudnia czytanie. Zapis jest nieregularny i rozchwiany. Brak wyraźnego kierunku i rytmu pisma utrudnia odbiór tekstu."
+      },
+      "source": "Client calculator tests/fixtures/pdj/client/kalkulator-2026-06-24.xlsx, recalculated with LibreOffice for these answers (LibreOffice reproduces the calculator's own saved result exactly).",
+      "adjustments": [
+        "First paragraph replaced by the text of the client's change of 2026-09-01 (docs/kb/sources/pdj/PDJ - aktualizacja 2026-09-01.md); the calculator predates it.",
+        "Space added between the Table B phrase and 'klasy': the specification reads '<B> klasy szkoły podstawowej', the calculator glues them ('…ósmejklasy')."
+      ],
+      "calculatorText": "Badanie przeprowadzono z wykorzystaniem „Pedagogicznej diagnostyki umiejętności czytania i pisania u uczniów szkół podstawowych”. Analizie poddano poziom znajomości liter, poziom czytania głośnego a także poprawność zapisu oraz jakość pisma odręcznego.\n\nUczennica nie zna jeszcze większości liter. Tempo czytania głośnego odpowiada poziomowi typowemu dla ucznia trzeciejklasy szkoły podstawowej. Badanie poprawności czytania głośnego wykazało, że podczas czytania uczennicy zdarza się opuszczać pojedyncze elementy tekstu (głoski, sylaby, wyrazy), mylić poszczególne litery.\n\nW próbie czytania tekstu narracyjnego uczennica wykonała zadanie odpowiadające poziomem trudności klasie czwartej. Tekst odczytała w wolnym tempie, głoskując część słów. Wystąpiły błędy polegające na opuszczaniu głosek, sylab bądź wyrazów, myleniu liter. Uczennica czyta płasko, bez akcentowania, bez wyraźnych przerw między zdaniami. Trudno odczytać emocje lub intencje zawarte w tekście. Uczennica wykazała się niewielkim rozumieniem czytanych treści. Czytaniu głośnemu towarzyszą oznaki napięcia emocjonalnego, prośby o pomoc, oznaki frustracji i wycofania.\n\nW przeprowadzonym dyktandzie uczennica popełniła znaczną liczbę błędów ortograficznych. Wystąpiło wiele błędów fonologicznych. W wielu zapisanych przez uczennicę słowach wystąpiły błędy morfologiczne. Wystąpiło wiele błędów fonologicznych.\n\nPrzeprowadzona ocena pisma odręcznego dokonana na podstawie analizy wybranych zeszytów szkolnych wskazuje, że estetyka pisma jest niska – w tekście widoczne są liczne poprawki i skreślenia. Brak dbałości o wygląd zapisu. Pismo jest w dużej mierze nieczytelne, odczytanie tekstu jest utrudnione lub niemożliwe. Większość znaków jest nieczytelna lub trudna do zidentyfikowania. Proporcje liter są zaburzone. Występuje mylenie małych i wielkich liter oraz brak konsekwencji w wielkości znaków. Uczennica ma trudności z zachowaniem odpowiedniego zagęszczenia liter, co znacznie utrudnia czytanie. Zapis jest nieregularny i rozchwiany. Brak wyraźnego kierunku i rytmu pisma utrudnia odbiór tekstu."
+    },
+    {
+      "id": "pdj-03",
+      "tool": "pdj",
+      "input": {
+        "sex": "Kobieta",
+        "answers": {
+          "A": "1",
+          "B": 90,
+          "C": [
+            "1"
+          ],
+          "D": "8",
+          "E": "1",
+          "F": "1",
+          "G": [
+            "1"
+          ],
+          "H": "1",
+          "I": "1",
+          "J": [],
+          "K": "1",
+          "L": "1",
+          "M": "1",
+          "N": "1",
+          "O": "1",
+          "P": "1",
+          "R": "1",
+          "S": "1",
+          "T": "1",
+          "U": "1",
+          "W": "1"
+        }
+      },
+      "expected": {
+        "B": "typowemu dla ucznia VII-VIII",
+        "text": "Badanie przeprowadzono z wykorzystaniem „Pedagogicznej diagnostyki umiejętności czytania i pisania u uczniów szkół podstawowych”. Analizie poddano poziom znajomości liter, poziom czytania głośnego a także poprawność zapisu ze słuchu (na podstawie tzw. dyktanda) oraz jakość i czytelność pisma odręcznego.\n\nUczennica wykazała się pełną znajomością liter. Tempo czytania głośnego odpowiada poziomowi typowemu dla ucznia VII-VIII klasy szkoły podstawowej. Badanie poprawności czytania głośnego wykazało, że uczennica odczytuje słowa prawidłowo.\n\nW próbie czytania tekstu narracyjnego uczennica wykonała zadanie odpowiadające poziomem trudności klasie ósmej. Tekst odczytała w prawidłowym tempie, techniką całościową. . Czytając uczennica zmienia ton głosu zgodnie z treścią, stosuje poprawne akcenty, rozróżnia pytania, wykrzyknienia i dialogi. Czyta płynnie i zrozumiale dla słuchacza. Uczennica wykazała się pełnym rozumieniem czytanych treści.\n\nW przeprowadzonym dyktandzie uczennica nie popełniła błędów ortograficznych. Błędy interpunkcyjne nie wystąpiły.\n\nPrzeprowadzona ocena pisma odręcznego dokonana na podstawie analizy dyktanda wskazuje, że uczennica pisze starannie – tekst jest schludny, pozbawiony zbędnych poprawek, skreśleń i zabrudzeń. Całość zapisu jest w pełni czytelna – tekst można odczytać płynnie i bez trudności. Uczennica pisze litery w sposób wyraźny i jednoznaczny. Wszystkie znaki są łatwe do rozpoznania i nie budzą wątpliwości co do ich kształtu. Litery pisane są proporcjonalnie, ich wielkość jest spójna, a różnice między małymi i wielkimi literami są zachowane zgodnie z zasadami pisma. Pismo jest równomierne, a wyrazy zachowują naturalny rytm i przejrzystość. Uczennica konsekwentnie utrzymuje jednolity kierunek pisma – litery są proste lub spójnie pochylone, bez większych zakłóceń."
+      },
+      "source": "Client calculator tests/fixtures/pdj/client/kalkulator-2026-06-24.xlsx, recalculated with LibreOffice for these answers (LibreOffice reproduces the calculator's own saved result exactly).",
+      "adjustments": [
+        "First paragraph replaced by the text of the client's change of 2026-09-01 (docs/kb/sources/pdj/PDJ - aktualizacja 2026-09-01.md); the calculator predates it.",
+        "Space added between the Table B phrase and 'klasy': the specification reads '<B> klasy szkoły podstawowej', the calculator glues them ('…ósmejklasy')."
+      ],
+      "calculatorText": "Badanie przeprowadzono z wykorzystaniem „Pedagogicznej diagnostyki umiejętności czytania i pisania u uczniów szkół podstawowych”. Analizie poddano poziom znajomości liter, poziom czytania głośnego a także poprawność zapisu oraz jakość pisma odręcznego.\n\nUczennica wykazała się pełną znajomością liter. Tempo czytania głośnego odpowiada poziomowi typowemu dla ucznia VII-VIIIklasy szkoły podstawowej. Badanie poprawności czytania głośnego wykazało, że uczennica odczytuje słowa prawidłowo.\n\nW próbie czytania tekstu narracyjnego uczennica wykonała zadanie odpowiadające poziomem trudności klasie ósmej. Tekst odczytała w prawidłowym tempie, techniką całościową. . Czytając uczennica zmienia ton głosu zgodnie z treścią, stosuje poprawne akcenty, rozróżnia pytania, wykrzyknienia i dialogi. Czyta płynnie i zrozumiale dla słuchacza. Uczennica wykazała się pełnym rozumieniem czytanych treści.\n\nW przeprowadzonym dyktandzie uczennica nie popełniła błędów ortograficznych. Błędy interpunkcyjne nie wystąpiły.\n\nPrzeprowadzona ocena pisma odręcznego dokonana na podstawie analizy dyktanda wskazuje, że uczennica pisze starannie – tekst jest schludny, pozbawiony zbędnych poprawek, skreśleń i zabrudzeń. Całość zapisu jest w pełni czytelna – tekst można odczytać płynnie i bez trudności. Uczennica pisze litery w sposób wyraźny i jednoznaczny. Wszystkie znaki są łatwe do rozpoznania i nie budzą wątpliwości co do ich kształtu. Litery pisane są proporcjonalnie, ich wielkość jest spójna, a różnice między małymi i wielkimi literami są zachowane zgodnie z zasadami pisma. Pismo jest równomierne, a wyrazy zachowują naturalny rytm i przejrzystość. Uczennica konsekwentnie utrzymuje jednolity kierunek pisma – litery są proste lub spójnie pochylone, bez większych zakłóceń."
+    },
+    {
+      "id": "pdj-04",
+      "tool": "pdj",
+      "input": {
+        "sex": "Mężczyzna",
+        "answers": {
+          "A": "2",
+          "B": 18,
+          "C": [
+            "3",
+            "5"
+          ],
+          "D": "1u",
+          "E": "2",
+          "F": "6",
+          "G": [
+            "3",
+            "5"
+          ],
+          "H": "2",
+          "I": "2",
+          "J": [
+            "1"
+          ],
+          "K": "2",
+          "L": "2",
+          "M": "2",
+          "N": "2",
+          "O": "2",
+          "P": "2",
+          "R": "2",
+          "S": "2",
+          "T": "2",
+          "U": "2",
+          "W": "1"
+        }
+      },
+      "expected": {
+        "B": "istotnie poniżej oczekiwanego od ucznia pierwszej",
+        "text": "Badanie przeprowadzono z wykorzystaniem „Pedagogicznej diagnostyki umiejętności czytania i pisania u uczniów szkół podstawowych”. Analizie poddano poziom znajomości liter, poziom czytania głośnego a także poprawność zapisu ze słuchu (na podstawie tzw. dyktanda) oraz jakość i czytelność pisma odręcznego.\n\nUczeń zna większość liter, jednak zdarza mu się jeszcze mylić część z nich. Tempo czytania głośnego odpowiada poziomowi istotnie poniżej oczekiwanego od ucznia pierwszej klasy szkoły podstawowej. Badanie poprawności czytania głośnego wykazało, że podczas czytania uczniowi zdarza się zamieniać kolejność liter w wyrazach, błędnie odczytywać wyrazy, końcówki - pojawiają się zniekształcenia.\n\nW próbie czytania tekstu narracyjnego uczeń wykonał zadanie odpowiadające poziomem trudności klasie pierwszej (z uproszczoną wersją tekstu). Tekst odczytał w wolnym tempie, z wyraźnymi trudnościami w zakresie syntezy. Wystąpiły błędy polegające na zamianie kolejności liter w wyrazach, błędnym odczytywaniu wyrazów, końcówek i zniekształceniach. Czytając uczeń zazwyczaj zachowuje odpowiednią melodię zdań, ale zdarza się brak pauz, płaskość głosu lub sztywność. Potrzebuje jeszcze wsparcia w interpretacji tekstu. Uczeń wykazał się częściowym rozumieniem czytanych treści. Czytaniu głośnemu towarzyszą oznaki napięcia emocjonalnego.\n\nW przeprowadzonym dyktandzie uczeń popełnił niewielką liczbę błędów ortograficznych. Pojawiło się kilka błędów fonologicznych. W części zapisanych przez ucznia słów wystąpiły błędy morfologiczne. Wystąpiło kilka błędów interpunkcyjnych.\n\nPrzeprowadzona ocena pisma odręcznego dokonana na podstawie analizy wybranych zeszytów szkolnych wskazuje, że uczeń pisze umiarkowanie estetycznie. Widoczne są drobne poprawki lub nieregularności. Pismo jest częściowo nieczytelne. Niektóre fragmenty wymagają większego skupienia lub domyślania się treści. Niektóre litery są zapisane nieprecyzyjnie i mogą sprawiać trudność w rozpoznaniu. Uczeń popełnia pojedyncze błędy proporcjonalności – niektóre litery są zbyt duże lub zbyt małe. Uczeń nie zawsze zachowuje właściwe odstępy między literami. Uczeń konsekwentnie utrzymuje jednolity kierunek pisma – litery są proste lub spójnie pochylone, bez większych zakłóceń."
+      },
+      "source": "Client calculator tests/fixtures/pdj/client/kalkulator-2026-06-24.xlsx, recalculated with LibreOffice for these answers (LibreOffice reproduces the calculator's own saved result exactly).",
+      "adjustments": [
+        "First paragraph replaced by the text of the client's change of 2026-09-01 (docs/kb/sources/pdj/PDJ - aktualizacja 2026-09-01.md); the calculator predates it.",
+        "Space added between the Table B phrase and 'klasy': the specification reads '<B> klasy szkoły podstawowej', the calculator glues them ('…ósmejklasy')."
+      ],
+      "calculatorText": "Badanie przeprowadzono z wykorzystaniem „Pedagogicznej diagnostyki umiejętności czytania i pisania u uczniów szkół podstawowych”. Analizie poddano poziom znajomości liter, poziom czytania głośnego a także poprawność zapisu oraz jakość pisma odręcznego.\n\nUczeń zna większość liter, jednak zdarza mu się jeszcze mylić część z nich. Tempo czytania głośnego odpowiada poziomowi istotnie poniżej oczekiwanego od ucznia pierwszejklasy szkoły podstawowej. Badanie poprawności czytania głośnego wykazało, że podczas czytania uczniowi zdarza się zamieniać kolejność liter w wyrazach, błędnie odczytywać wyrazy, końcówki - pojawiają się zniekształcenia.\n\nW próbie czytania tekstu narracyjnego uczeń wykonał zadanie odpowiadające poziomem trudności klasie pierwszej (z uproszczoną wersją tekstu). Tekst odczytał w wolnym tempie, z wyraźnymi trudnościami w zakresie syntezy. Wystąpiły błędy polegające na zamianie kolejności liter w wyrazach, błędnym odczytywaniu wyrazów, końcówek i zniekształceniach. Czytając uczeń zazwyczaj zachowuje odpowiednią melodię zdań, ale zdarza się brak pauz, płaskość głosu lub sztywność. Potrzebuje jeszcze wsparcia w interpretacji tekstu. Uczeń wykazał się częściowym rozumieniem czytanych treści. Czytaniu głośnemu towarzyszą oznaki napięcia emocjonalnego.\n\nW przeprowadzonym dyktandzie uczeń popełnił niewielką liczbę błędów ortograficznych. Pojawiło się kilka błędów fonologicznych. W części zapisanych przez ucznia słów wystąpiły błędy morfologiczne. Wystąpiło kilka błędów interpunkcyjnych.\n\nPrzeprowadzona ocena pisma odręcznego dokonana na podstawie analizy wybranych zeszytów szkolnych wskazuje, że uczeń pisze umiarkowanie estetycznie. Widoczne są drobne poprawki lub nieregularności. Pismo jest częściowo nieczytelne. Niektóre fragmenty wymagają większego skupienia lub domyślania się treści. Niektóre litery są zapisane nieprecyzyjnie i mogą sprawiać trudność w rozpoznaniu. Uczeń popełnia pojedyncze błędy proporcjonalności – niektóre litery są zbyt duże lub zbyt małe. Uczeń nie zawsze zachowuje właściwe odstępy między literami. Uczeń konsekwentnie utrzymuje jednolity kierunek pisma – litery są proste lub spójnie pochylone, bez większych zakłóceń."
+    },
+    {
+      "id": "pdj-05",
+      "tool": "pdj",
+      "input": {
+        "sex": "Mężczyzna",
+        "answers": {
+          "A": "2",
+          "B": 19,
+          "C": [
+            "2",
+            "3",
+            "4",
+            "5"
+          ],
+          "D": "1",
+          "E": "1",
+          "F": "2",
+          "G": [
+            "2",
+            "3",
+            "4",
+            "5"
+          ],
+          "H": "2",
+          "I": "3",
+          "J": [
+            "2",
+            "3"
+          ],
+          "K": "1",
+          "L": "1",
+          "M": "1",
+          "N": "1",
+          "O": "1",
+          "P": "1",
+          "R": "1",
+          "S": "1",
+          "T": "1",
+          "U": "1",
+          "W": "1"
+        }
+      },
+      "expected": {
+        "B": "nieco niższemu niż typowy dla ucznia pierwszej",
+        "text": "Badanie przeprowadzono z wykorzystaniem „Pedagogicznej diagnostyki umiejętności czytania i pisania u uczniów szkół podstawowych”. Analizie poddano poziom znajomości liter, poziom czytania głośnego a także poprawność zapisu ze słuchu (na podstawie tzw. dyktanda) oraz jakość i czytelność pisma odręcznego.\n\nUczeń zna większość liter, jednak zdarza mu się jeszcze mylić część z nich. Tempo czytania głośnego odpowiada poziomowi nieco niższemu niż typowy dla ucznia pierwszej klasy szkoły podstawowej. Badanie poprawności czytania głośnego wykazało, że podczas czytania uczniowi zdarza się opuszczać pojedyncze elementy tekstu (głoski, sylaby, wyrazy), zamieniać kolejność liter w wyrazach, mylić poszczególne litery, błędnie odczytywać wyrazy, końcówki - pojawiają się zniekształcenia.\n\nW próbie czytania tekstu narracyjnego uczeń wykonał zadanie odpowiadające poziomem trudności klasie pierwszej. Tekst odczytał w prawidłowym tempie, techniką całościową niekiedy podpierając się sylabizowaniem. Wystąpiły błędy polegające na opuszczaniu głosek, sylab bądź wyrazów, zamianie kolejności liter w wyrazach, myleniu liter, błędnym odczytywaniu wyrazów, końcówek i zniekształceniach. Czytając uczeń zazwyczaj zachowuje odpowiednią melodię zdań, ale zdarza się brak pauz, płaskość głosu lub sztywność. Potrzebuje jeszcze wsparcia w interpretacji tekstu. Uczeń wykazał się niewielkim rozumieniem czytanych treści. Czytaniu głośnemu towarzyszą prośby o pomoc, oznaki frustracji i wycofania.\n\nW przeprowadzonym dyktandzie uczeń nie popełnił błędów ortograficznych. Błędy interpunkcyjne nie wystąpiły.\n\nPrzeprowadzona ocena pisma odręcznego dokonana na podstawie analizy dyktanda wskazuje, że uczeń pisze starannie – tekst jest schludny, pozbawiony zbędnych poprawek, skreśleń i zabrudzeń. Całość zapisu jest w pełni czytelna – tekst można odczytać płynnie i bez trudności. Uczeń pisze litery w sposób wyraźny i jednoznaczny. Wszystkie znaki są łatwe do rozpoznania i nie budzą wątpliwości co do ich kształtu. Litery pisane są proporcjonalnie, ich wielkość jest spójna, a różnice między małymi i wielkimi literami są zachowane zgodnie z zasadami pisma. Pismo jest równomierne, a wyrazy zachowują naturalny rytm i przejrzystość. Uczeń konsekwentnie utrzymuje jednolity kierunek pisma – litery są proste lub spójnie pochylone, bez większych zakłóceń."
+      },
+      "source": "Client calculator tests/fixtures/pdj/client/kalkulator-2026-06-24.xlsx, recalculated with LibreOffice for these answers (LibreOffice reproduces the calculator's own saved result exactly).",
+      "adjustments": [
+        "First paragraph replaced by the text of the client's change of 2026-09-01 (docs/kb/sources/pdj/PDJ - aktualizacja 2026-09-01.md); the calculator predates it.",
+        "Space added between the Table B phrase and 'klasy': the specification reads '<B> klasy szkoły podstawowej', the calculator glues them ('…ósmejklasy')."
+      ],
+      "calculatorText": "Badanie przeprowadzono z wykorzystaniem „Pedagogicznej diagnostyki umiejętności czytania i pisania u uczniów szkół podstawowych”. Analizie poddano poziom znajomości liter, poziom czytania głośnego a także poprawność zapisu oraz jakość pisma odręcznego.\n\nUczeń zna większość liter, jednak zdarza mu się jeszcze mylić część z nich. Tempo czytania głośnego odpowiada poziomowi nieco niższemu niż typowy dla ucznia pierwszejklasy szkoły podstawowej. Badanie poprawności czytania głośnego wykazało, że podczas czytania uczniowi zdarza się opuszczać pojedyncze elementy tekstu (głoski, sylaby, wyrazy), zamieniać kolejność liter w wyrazach, mylić poszczególne litery, błędnie odczytywać wyrazy, końcówki - pojawiają się zniekształcenia.\n\nW próbie czytania tekstu narracyjnego uczeń wykonał zadanie odpowiadające poziomem trudności klasie pierwszej. Tekst odczytał w prawidłowym tempie, techniką całościową niekiedy podpierając się sylabizowaniem. Wystąpiły błędy polegające na opuszczaniu głosek, sylab bądź wyrazów, zamianie kolejności liter w wyrazach, myleniu liter, błędnym odczytywaniu wyrazów, końcówek i zniekształceniach. Czytając uczeń zazwyczaj zachowuje odpowiednią melodię zdań, ale zdarza się brak pauz, płaskość głosu lub sztywność. Potrzebuje jeszcze wsparcia w interpretacji tekstu. Uczeń wykazał się niewielkim rozumieniem czytanych treści. Czytaniu głośnemu towarzyszą prośby o pomoc, oznaki frustracji i wycofania.\n\nW przeprowadzonym dyktandzie uczeń nie popełnił błędów ortograficznych. Błędy interpunkcyjne nie wystąpiły.\n\nPrzeprowadzona ocena pisma odręcznego dokonana na podstawie analizy dyktanda wskazuje, że uczeń pisze starannie – tekst jest schludny, pozbawiony zbędnych poprawek, skreśleń i zabrudzeń. Całość zapisu jest w pełni czytelna – tekst można odczytać płynnie i bez trudności. Uczeń pisze litery w sposób wyraźny i jednoznaczny. Wszystkie znaki są łatwe do rozpoznania i nie budzą wątpliwości co do ich kształtu. Litery pisane są proporcjonalnie, ich wielkość jest spójna, a różnice między małymi i wielkimi literami są zachowane zgodnie z zasadami pisma. Pismo jest równomierne, a wyrazy zachowują naturalny rytm i przejrzystość. Uczeń konsekwentnie utrzymuje jednolity kierunek pisma – litery są proste lub spójnie pochylone, bez większych zakłóceń."
+    },
+    {
+      "id": "pdj-06",
+      "tool": "pdj",
+      "input": {
+        "sex": "Kobieta",
+        "answers": {
+          "A": "3",
+          "B": 104,
+          "C": [
+            "1"
+          ],
+          "D": "6/7",
+          "E": "1",
+          "F": "3",
+          "G": [
+            "1"
+          ],
+          "H": "1",
+          "I": "2",
+          "J": [],
+          "K": "2",
+          "L": "2",
+          "M": "2",
+          "N": "2",
+          "O": "2",
+          "P": "2",
+          "R": "2",
+          "S": "2",
+          "T": "2",
+          "U": "2",
+          "W": "1"
+        }
+      },
+      "expected": {
+        "B": "istotnie powyżej typowego poziomu ósmej",
+        "text": "Badanie przeprowadzono z wykorzystaniem „Pedagogicznej diagnostyki umiejętności czytania i pisania u uczniów szkół podstawowych”. Analizie poddano poziom znajomości liter, poziom czytania głośnego a także poprawność zapisu ze słuchu (na podstawie tzw. dyktanda) oraz jakość i czytelność pisma odręcznego.\n\nUczennica nie zna jeszcze większości liter. Tempo czytania głośnego odpowiada poziomowi istotnie powyżej typowego poziomu ósmej klasy szkoły podstawowej. Badanie poprawności czytania głośnego wykazało, że uczennica odczytuje słowa prawidłowo.\n\nW próbie czytania tekstu narracyjnego uczennica wykonała zadanie odpowiadające poziomem trudności klasie szóstej i siódmej. Tekst odczytała w prawidłowym tempie, sylabizując cześć słów. . Czytając uczennica zmienia ton głosu zgodnie z treścią, stosuje poprawne akcenty, rozróżnia pytania, wykrzyknienia i dialogi. Czyta płynnie i zrozumiale dla słuchacza. Uczennica wykazała się częściowym rozumieniem czytanych treści.\n\nW przeprowadzonym dyktandzie uczennica popełniła niewielką liczbę błędów ortograficznych. Pojawiło się kilka błędów fonologicznych. W części zapisanych przez uczennicę słów wystąpiły błędy morfologiczne. Wystąpiło kilka błędów interpunkcyjnych.\n\nPrzeprowadzona ocena pisma odręcznego dokonana na podstawie analizy wybranych zeszytów szkolnych wskazuje, że uczennica pisze umiarkowanie estetycznie. Widoczne są drobne poprawki lub nieregularności. Pismo jest częściowo nieczytelne. Niektóre fragmenty wymagają większego skupienia lub domyślania się treści. Niektóre litery są zapisane nieprecyzyjnie i mogą sprawiać trudność w rozpoznaniu. Uczennica popełnia pojedyncze błędy proporcjonalności – niektóre litery są zbyt duże lub zbyt małe. Uczennica nie zawsze zachowuje właściwe odstępy między literami. Uczennica konsekwentnie utrzymuje jednolity kierunek pisma – litery są proste lub spójnie pochylone, bez większych zakłóceń."
+      },
+      "source": "Client calculator tests/fixtures/pdj/client/kalkulator-2026-06-24.xlsx, recalculated with LibreOffice for these answers (LibreOffice reproduces the calculator's own saved result exactly).",
+      "adjustments": [
+        "First paragraph replaced by the text of the client's change of 2026-09-01 (docs/kb/sources/pdj/PDJ - aktualizacja 2026-09-01.md); the calculator predates it.",
+        "Space added between the Table B phrase and 'klasy': the specification reads '<B> klasy szkoły podstawowej', the calculator glues them ('…ósmejklasy')."
+      ],
+      "calculatorText": "Badanie przeprowadzono z wykorzystaniem „Pedagogicznej diagnostyki umiejętności czytania i pisania u uczniów szkół podstawowych”. Analizie poddano poziom znajomości liter, poziom czytania głośnego a także poprawność zapisu oraz jakość pisma odręcznego.\n\nUczennica nie zna jeszcze większości liter. Tempo czytania głośnego odpowiada poziomowi istotnie powyżej typowego poziomu ósmejklasy szkoły podstawowej. Badanie poprawności czytania głośnego wykazało, że uczennica odczytuje słowa prawidłowo.\n\nW próbie czytania tekstu narracyjnego uczennica wykonała zadanie odpowiadające poziomem trudności klasie szóstej i siódmej. Tekst odczytała w prawidłowym tempie, sylabizując cześć słów. . Czytając uczennica zmienia ton głosu zgodnie z treścią, stosuje poprawne akcenty, rozróżnia pytania, wykrzyknienia i dialogi. Czyta płynnie i zrozumiale dla słuchacza. Uczennica wykazała się częściowym rozumieniem czytanych treści.\n\nW przeprowadzonym dyktandzie uczennica popełniła niewielką liczbę błędów ortograficznych. Pojawiło się kilka błędów fonologicznych. W części zapisanych przez uczennicę słów wystąpiły błędy morfologiczne. Wystąpiło kilka błędów interpunkcyjnych.\n\nPrzeprowadzona ocena pisma odręcznego dokonana na podstawie analizy wybranych zeszytów szkolnych wskazuje, że uczennica pisze umiarkowanie estetycznie. Widoczne są drobne poprawki lub nieregularności. Pismo jest częściowo nieczytelne. Niektóre fragmenty wymagają większego skupienia lub domyślania się treści. Niektóre litery są zapisane nieprecyzyjnie i mogą sprawiać trudność w rozpoznaniu. Uczennica popełnia pojedyncze błędy proporcjonalności – niektóre litery są zbyt duże lub zbyt małe. Uczennica nie zawsze zachowuje właściwe odstępy między literami. Uczennica konsekwentnie utrzymuje jednolity kierunek pisma – litery są proste lub spójnie pochylone, bez większych zakłóceń."
+    },
+    {
+      "id": "pdj-07",
+      "tool": "pdj",
+      "input": {
+        "sex": "Kobieta",
+        "answers": {
+          "A": "2",
+          "B": 129,
+          "C": [
+            "5"
+          ],
+          "D": "5",
+          "E": "2",
+          "F": "5",
+          "G": [
+            "4"
+          ],
+          "H": "2",
+          "I": "1",
+          "J": [
+            "1",
+            "3"
+          ],
+          "K": "3",
+          "L": "3",
+          "M": "3",
+          "N": "3",
+          "O": "2",
+          "P": "3",
+          "R": "3",
+          "S": "3",
+          "T": "3",
+          "U": "3",
+          "W": "3"
+        }
+      },
+      "expected": {
+        "B": "zdecydowanie powyżej typowego poziomu ósmej",
+        "text": "Badanie przeprowadzono z wykorzystaniem „Pedagogicznej diagnostyki umiejętności czytania i pisania u uczniów szkół podstawowych”. Analizie poddano poziom znajomości liter, poziom czytania głośnego a także poprawność zapisu ze słuchu (na podstawie tzw. dyktanda) oraz jakość i czytelność pisma odręcznego.\n\nUczennica zna większość liter, jednak zdarza jej się jeszcze mylić część z nich. Tempo czytania głośnego odpowiada poziomowi zdecydowanie powyżej typowego poziomu ósmej klasy szkoły podstawowej. Badanie poprawności czytania głośnego wykazało, że podczas czytania uczennicy zdarza się błędnie odczytywać wyrazy, końcówki - pojawiają się zniekształcenia.\n\nW próbie czytania tekstu narracyjnego uczennica wykonała zadanie odpowiadające poziomem trudności klasie piątej. Tekst odczytała w wolnym tempie, posługując się techniką mieszaną. Wystąpiły błędy polegające na myleniu liter. Czytając uczennica zazwyczaj zachowuje odpowiednią melodię zdań, ale zdarza się brak pauz, płaskość głosu lub sztywność. Potrzebuje jeszcze wsparcia w interpretacji tekstu. Uczennica wykazała się pełnym rozumieniem czytanych treści. Czytaniu głośnemu towarzyszą oznaki napięcia emocjonalnego, oznaki frustracji i wycofania.\n\nW przeprowadzonym dyktandzie uczennica popełniła znaczną liczbę błędów ortograficznych. Wystąpiło wiele błędów fonologicznych. W wielu zapisanych przez uczennicę słowach wystąpiły błędy morfologiczne. Wystąpiło wiele błędów fonologicznych.\n\nPrzeprowadzona ocena pisma odręcznego dokonana na podstawie analizy wybranych zeszytów szkolnych wskazuje, że estetyka pisma jest niska – w tekście widoczne są liczne poprawki i skreślenia. Brak dbałości o wygląd zapisu. Pismo jest w dużej mierze nieczytelne, odczytanie tekstu jest utrudnione lub niemożliwe. Większość znaków jest nieczytelna lub trudna do zidentyfikowania. Proporcje liter są zaburzone. Występuje mylenie małych i wielkich liter oraz brak konsekwencji w wielkości znaków. Uczennica ma trudności z zachowaniem odpowiedniego zagęszczenia liter, co znacznie utrudnia czytanie. Zapis jest nieregularny i rozchwiany. Brak wyraźnego kierunku i rytmu pisma utrudnia odbiór tekstu."
+      },
+      "source": "Client calculator tests/fixtures/pdj/client/kalkulator-2026-06-24.xlsx, recalculated with LibreOffice for these answers (LibreOffice reproduces the calculator's own saved result exactly).",
+      "adjustments": [
+        "First paragraph replaced by the text of the client's change of 2026-09-01 (docs/kb/sources/pdj/PDJ - aktualizacja 2026-09-01.md); the calculator predates it.",
+        "Space added between the Table B phrase and 'klasy': the specification reads '<B> klasy szkoły podstawowej', the calculator glues them ('…ósmejklasy')."
+      ],
+      "calculatorText": "Badanie przeprowadzono z wykorzystaniem „Pedagogicznej diagnostyki umiejętności czytania i pisania u uczniów szkół podstawowych”. Analizie poddano poziom znajomości liter, poziom czytania głośnego a także poprawność zapisu oraz jakość pisma odręcznego.\n\nUczennica zna większość liter, jednak zdarza jej się jeszcze mylić część z nich. Tempo czytania głośnego odpowiada poziomowi zdecydowanie powyżej typowego poziomu ósmejklasy szkoły podstawowej. Badanie poprawności czytania głośnego wykazało, że podczas czytania uczennicy zdarza się błędnie odczytywać wyrazy, końcówki - pojawiają się zniekształcenia.\n\nW próbie czytania tekstu narracyjnego uczennica wykonała zadanie odpowiadające poziomem trudności klasie piątej. Tekst odczytała w wolnym tempie, posługując się techniką mieszaną. Wystąpiły błędy polegające na myleniu liter. Czytając uczennica zazwyczaj zachowuje odpowiednią melodię zdań, ale zdarza się brak pauz, płaskość głosu lub sztywność. Potrzebuje jeszcze wsparcia w interpretacji tekstu. Uczennica wykazała się pełnym rozumieniem czytanych treści. Czytaniu głośnemu towarzyszą oznaki napięcia emocjonalnego, oznaki frustracji i wycofania.\n\nW przeprowadzonym dyktandzie uczennica popełniła znaczną liczbę błędów ortograficznych. Wystąpiło wiele błędów fonologicznych. W wielu zapisanych przez uczennicę słowach wystąpiły błędy morfologiczne. Wystąpiło wiele błędów fonologicznych.\n\nPrzeprowadzona ocena pisma odręcznego dokonana na podstawie analizy wybranych zeszytów szkolnych wskazuje, że estetyka pisma jest niska – w tekście widoczne są liczne poprawki i skreślenia. Brak dbałości o wygląd zapisu. Pismo jest w dużej mierze nieczytelne, odczytanie tekstu jest utrudnione lub niemożliwe. Większość znaków jest nieczytelna lub trudna do zidentyfikowania. Proporcje liter są zaburzone. Występuje mylenie małych i wielkich liter oraz brak konsekwencji w wielkości znaków. Uczennica ma trudności z zachowaniem odpowiedniego zagęszczenia liter, co znacznie utrudnia czytanie. Zapis jest nieregularny i rozchwiany. Brak wyraźnego kierunku i rytmu pisma utrudnia odbiór tekstu."
+    },
+    {
+      "id": "pdj-08",
+      "tool": "pdj",
+      "input": {
+        "sex": "Mężczyzna",
+        "answers": {
+          "A": "1",
+          "B": 0,
+          "C": [
+            "1"
+          ],
+          "D": "2",
+          "E": "1",
+          "F": "1",
+          "G": [
+            "1"
+          ],
+          "H": "1",
+          "I": "1",
+          "J": [],
+          "K": "1",
+          "L": "1",
+          "M": "1",
+          "N": "1",
+          "O": "1",
+          "P": "1",
+          "R": "1",
+          "S": "1",
+          "T": "1",
+          "U": "1",
+          "W": "1"
+        }
+      },
+      "expected": {
+        "B": "istotnie poniżej oczekiwanego od ucznia pierwszej",
+        "text": "Badanie przeprowadzono z wykorzystaniem „Pedagogicznej diagnostyki umiejętności czytania i pisania u uczniów szkół podstawowych”. Analizie poddano poziom znajomości liter, poziom czytania głośnego a także poprawność zapisu ze słuchu (na podstawie tzw. dyktanda) oraz jakość i czytelność pisma odręcznego.\n\nUczeń wykazał się pełną znajomością liter. Tempo czytania głośnego odpowiada poziomowi istotnie poniżej oczekiwanego od ucznia pierwszej klasy szkoły podstawowej. Badanie poprawności czytania głośnego wykazało, że uczeń odczytuje słowa prawidłowo.\n\nW próbie czytania tekstu narracyjnego uczeń wykonał zadanie odpowiadające poziomem trudności klasie drugiej. Tekst odczytał w prawidłowym tempie, techniką całościową. . Czytając uczeń zmienia ton głosu zgodnie z treścią, stosuje poprawne akcenty, rozróżnia pytania, wykrzyknienia i dialogi. Czyta płynnie i zrozumiale dla słuchacza. Uczeń wykazał się pełnym rozumieniem czytanych treści.\n\nW przeprowadzonym dyktandzie uczeń nie popełnił błędów ortograficznych. Błędy interpunkcyjne nie wystąpiły.\n\nPrzeprowadzona ocena pisma odręcznego dokonana na podstawie analizy dyktanda wskazuje, że uczeń pisze starannie – tekst jest schludny, pozbawiony zbędnych poprawek, skreśleń i zabrudzeń. Całość zapisu jest w pełni czytelna – tekst można odczytać płynnie i bez trudności. Uczeń pisze litery w sposób wyraźny i jednoznaczny. Wszystkie znaki są łatwe do rozpoznania i nie budzą wątpliwości co do ich kształtu. Litery pisane są proporcjonalnie, ich wielkość jest spójna, a różnice między małymi i wielkimi literami są zachowane zgodnie z zasadami pisma. Pismo jest równomierne, a wyrazy zachowują naturalny rytm i przejrzystość. Uczeń konsekwentnie utrzymuje jednolity kierunek pisma – litery są proste lub spójnie pochylone, bez większych zakłóceń."
+      },
+      "source": "Client calculator tests/fixtures/pdj/client/kalkulator-2026-06-24.xlsx, recalculated with LibreOffice for these answers (LibreOffice reproduces the calculator's own saved result exactly).",
+      "adjustments": [
+        "First paragraph replaced by the text of the client's change of 2026-09-01 (docs/kb/sources/pdj/PDJ - aktualizacja 2026-09-01.md); the calculator predates it.",
+        "Space added between the Table B phrase and 'klasy': the specification reads '<B> klasy szkoły podstawowej', the calculator glues them ('…ósmejklasy')."
+      ],
+      "calculatorText": "Badanie przeprowadzono z wykorzystaniem „Pedagogicznej diagnostyki umiejętności czytania i pisania u uczniów szkół podstawowych”. Analizie poddano poziom znajomości liter, poziom czytania głośnego a także poprawność zapisu oraz jakość pisma odręcznego.\n\nUczeń wykazał się pełną znajomością liter. Tempo czytania głośnego odpowiada poziomowi istotnie poniżej oczekiwanego od ucznia pierwszejklasy szkoły podstawowej. Badanie poprawności czytania głośnego wykazało, że uczeń odczytuje słowa prawidłowo.\n\nW próbie czytania tekstu narracyjnego uczeń wykonał zadanie odpowiadające poziomem trudności klasie drugiej. Tekst odczytał w prawidłowym tempie, techniką całościową. . Czytając uczeń zmienia ton głosu zgodnie z treścią, stosuje poprawne akcenty, rozróżnia pytania, wykrzyknienia i dialogi. Czyta płynnie i zrozumiale dla słuchacza. Uczeń wykazał się pełnym rozumieniem czytanych treści.\n\nW przeprowadzonym dyktandzie uczeń nie popełnił błędów ortograficznych. Błędy interpunkcyjne nie wystąpiły.\n\nPrzeprowadzona ocena pisma odręcznego dokonana na podstawie analizy dyktanda wskazuje, że uczeń pisze starannie – tekst jest schludny, pozbawiony zbędnych poprawek, skreśleń i zabrudzeń. Całość zapisu jest w pełni czytelna – tekst można odczytać płynnie i bez trudności. Uczeń pisze litery w sposób wyraźny i jednoznaczny. Wszystkie znaki są łatwe do rozpoznania i nie budzą wątpliwości co do ich kształtu. Litery pisane są proporcjonalnie, ich wielkość jest spójna, a różnice między małymi i wielkimi literami są zachowane zgodnie z zasadami pisma. Pismo jest równomierne, a wyrazy zachowują naturalny rytm i przejrzystość. Uczeń konsekwentnie utrzymuje jednolity kierunek pisma – litery są proste lub spójnie pochylone, bez większych zakłóceń."
+    }
+  ],
+  "lastCaseRun": {
+    "contentHash": "eccf09d2acd6afaefbc653d18655c96865abd37fbf7e5c24bbabb283fd1bcf3b",
+    "passed": true,
+    "results": [
+      {
+        "id": "pdj-01",
+        "status": "match"
+      },
+      {
+        "id": "pdj-02",
+        "status": "match"
+      },
+      {
+        "id": "pdj-03",
+        "status": "match"
+      },
+      {
+        "id": "pdj-04",
+        "status": "match"
+      },
+      {
+        "id": "pdj-05",
+        "status": "match"
+      },
+      {
+        "id": "pdj-06",
+        "status": "match"
+      },
+      {
+        "id": "pdj-07",
+        "status": "match"
+      },
+      {
+        "id": "pdj-08",
+        "status": "match"
+      }
+    ]
+  },
+  "publishedAt": "2026-12-07T07:37:52.743Z"
+}

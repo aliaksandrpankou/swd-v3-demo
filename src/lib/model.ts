@@ -1,5 +1,6 @@
 /* In-memory prototype state: tools, versions, access codes, examinations. Invented data only. */
 import { useSyncExternalStore } from "react"
+/** @deprecated data.json is a trimmed copy; use src/data/tools/*.json via loadToolData (src/lib/tool-data.ts). Delete once T02/T03 stop using it. */
 import raw from "@/data/data.json"
 import { ageOf, calculate } from "@/lib/engine"
 

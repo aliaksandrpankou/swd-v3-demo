@@ -1,4 +1,5 @@
 // @ts-nocheck
+/** @deprecated Replaced by the app's domain code (src/domain, src/lib/tool-data.ts). Delete once T02/T03 stop using it. */
 /* B3/6 calculation engine — same semantics as domain/scoring/calculate.ts (verified 10/10 on the client reference cases). */
 // SWD prototype engine: runs the B3/6 tool definition (calculation steps) on the client's norm tables.
 // Same semantics as domain/scoring/calculate.ts, written small for the static prototype.
