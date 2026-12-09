@@ -66,7 +66,7 @@ export const TOOLS: Record<string, Tool> = {
   b36: { key: "b36", short: "B3/6", full: "Bateria diagnozy rozwoju psychomotorycznego dzieci w wieku 3–6 lat (B3/6)", prefix: "B36", digits: 9, age: "3;0–6;11", time: "ok. 90 min", status: "Aktywne",
     desc: "Bateria do diagnozy rozwoju psychomotorycznego dzieci w wieku od 3 do 6 lat. Przygotuj zeszyt odpowiedzi i arkusz wyników: wyniki surowe wpisujesz po zakończeniu badania.",
     versions: [mkVersion(1, "Aktywna", null, "05.12.2026")], log: [] },
-  dkcp: { key: "dkcp", short: "DKCP", full: "Diagnoza kompetencji czytania i pisania u uczniów szkół podstawowych. Pomiar jakościowy", prefix: "PDJ", digits: 9, age: "7;0–15;11", time: "ok. 45 min", status: "Aktywne",
+  dkcp: { key: "dkcp", short: "DKCP", full: "Diagnoza kompetencji czytania i pisania u uczniów szkół podstawowych. Pomiar jakościowy", prefix: "DKCP", digits: 9, age: "7;0–15;11", time: "ok. 45 min", status: "Aktywne",
     desc: "Pomiar jakościowy umiejętności czytania i pisania. Wynik ma postać opisu słownego.",
     versions: [mkVersion(1, "Aktywna", null, "04.12.2026")], log: [] },
 }

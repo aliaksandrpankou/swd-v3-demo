@@ -7,6 +7,10 @@ import { go, todayISO } from "@/lib/model"
 import { caseMeta } from "@/lib/case-runs"
 import { X, fillExample } from "@/portal/exam"
 import { lockAgain } from "./Gate"
+import { AppearanceButton } from "./Appearance"
+
+/** Which version is on screen: push day (Warsaw) and commit (vite.config.ts). */
+const STAMP = `${__BUILD__.date} · ${__BUILD__.sha}`
 
 const TG = "border-white/20 bg-transparent px-2.5 text-xs text-white/70 hover:bg-white/10 hover:text-white data-pressed:bg-white data-pressed:text-[oklch(0.2_0.03_262)]"
 export function Bar({ admin }: { admin: boolean }) {
@@ -16,7 +20,7 @@ export function Bar({ admin }: { admin: boolean }) {
   return (
     <div className="flex h-10 shrink-0 print:hidden items-center gap-3 overflow-hidden bg-[oklch(0.2_0.03_262)] px-3.5 font-mono text-xs whitespace-nowrap text-white max-sm:gap-2 max-sm:px-2">
       <b className="max-sm:hidden">Prototyp SWD v3</b>
-      <span className="border border-dashed border-white/25 px-2 py-0.5 text-white/60 max-md:hidden">07.12.2026 · dane przykładowe</span>
+      <span className="border border-dashed border-white/25 px-2 py-0.5 text-white/60 max-md:hidden" title={`Wersja prototypu: ${STAMP} · dane przykładowe`}>{STAMP} · dane przykładowe</span>
       <ToggleGroup value={[admin ? "admin" : "portal"]} onValueChange={(v) => { const x = v[0]; if (x) go(x === "admin" ? "#/admin" : "#/") }} variant="outline" size="sm">
         <ToggleGroupItem value="portal" className={TG} aria-label="Portal diagnosty">Portal<span className="max-sm:hidden"> diagnosty</span></ToggleGroupItem>
         <ToggleGroupItem value="admin" className={TG} aria-label="Panel administratora"><span className="max-sm:hidden">Panel administratora</span><span className="sm:hidden">Admin</span></ToggleGroupItem>
@@ -32,6 +36,7 @@ export function Bar({ admin }: { admin: boolean }) {
       )}
       <span className="min-w-0 flex-1" />
       <span className="truncate text-white/50 max-xl:hidden">Dane i obliczenia z aplikacji · B3/6 10/10 · DKCP 8/8 przypadków zgodnych</span>
+      <AppearanceButton className="text-white/70 hover:bg-white/10 hover:text-white" />
       <Button variant="ghost" size="icon-sm" className="text-white/70 hover:bg-white/10 hover:text-white" title="Zablokuj prototyp" aria-label="Zablokuj prototyp" onClick={lockAgain}><LockSimpleIcon /></Button>
     </div>
   )

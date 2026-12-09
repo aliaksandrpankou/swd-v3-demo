@@ -237,7 +237,7 @@ function IssuesButton({ list, e, w }: { list: Issue[]; e: number; w: number }) {
         {e ? <WarningCircleIcon weight="fill" data-icon="inline-start" /> : w ? <WarningIcon weight="fill" data-icon="inline-start" /> : <CheckCircleIcon weight="fill" data-icon="inline-start" />}
         {e ? `${e} ${e === 1 ? "błąd" : e < 5 ? "błędy" : "błędów"}${w ? ` · ${w} uw.` : ""}` : w ? `${w} ${w === 1 ? "uwaga" : "uwagi"}` : "Gotowe do publikacji"}
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[26rem] p-0 font-mono">
+      <PopoverContent align="end" className="w-[26rem] p-0 font-admin">
         <ScrollArea className="max-h-[60vh]">
           {!list.length && <p className="flex items-center gap-2 p-3 text-success"><CheckCircleIcon weight="fill" />Brak problemów — można publikować.</p>}
           {list.map((x, i) => (
@@ -401,7 +401,7 @@ function PasteDialog({ open, onOpenChange, fs }: { open: boolean; onOpenChange: 
   const [txt, setTxt] = useState(PASTE), rows = parseLines(txt)
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="font-mono sm:max-w-3xl">
+      <DialogContent className="font-admin sm:max-w-3xl">
         <DialogHeader><DialogTitle>Wklej listę pól</DialogTitle><DialogDescription>Jedna linia = jedno pole. Rozpoznaję tekst ze specyfikacji („… dopuszczalny zakres 0-4”), <code>Nazwa 0-4</code>, krok <code>/0,5</code> lub <code>/0,1</code>, wartości ujemne i kolumny z Excela (nazwa ⇥ min ⇥ max).</DialogDescription></DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
           <Textarea value={txt} onChange={(e) => setTxt(e.target.value)} className="min-h-56 font-mono text-xs" aria-label="Lista pól" />

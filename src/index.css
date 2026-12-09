@@ -65,7 +65,9 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-:root {
+/* default = "Kolorowa"; [data-palette="color"] also scopes it for the preview swatches */
+:root,
+[data-palette="color"] {
   --font-open-sans: "Open Sans", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
   --background: oklch(1 0 0);
@@ -108,6 +110,93 @@
   --sidebar-accent-foreground: oklch(0.4 0.15 262);
   --sidebar-border: oklch(0.915 0.01 262);
   --sidebar-ring: oklch(0.62 0.16 262);
+}
+
+/*
+ * Prototype appearance switch (src/proto/Appearance.tsx): palettes and font to compare with the client's
+ * black-and-white site. Only tokens change. Destructive (errors) stays red in every palette.
+ */
+[data-font="helvetica"] {
+  --font-open-sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+/* the admin is monospaced (Lyra); with Helvetica it follows the chosen font, codes and IDs stay font-mono */
+.font-admin {
+  font-family: var(--font-mono);
+}
+[data-font="helvetica"] .font-admin {
+  font-family: var(--font-open-sans);
+}
+/* black and greys only */
+[data-palette="mono"] {
+  --foreground: oklch(0.145 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.96 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.965 0 0);
+  --muted-foreground: oklch(0.5 0 0);
+  --accent: oklch(0.95 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --border: oklch(0.91 0 0);
+  --input: oklch(0.86 0 0);
+  --ring: oklch(0.55 0 0);
+  --chart-1: oklch(0.2 0 0);
+  --chart-2: oklch(0.45 0 0);
+  --chart-3: oklch(0.62 0 0);
+  --chart-4: oklch(0.76 0 0);
+  --chart-5: oklch(0.55 0 0);
+  --success: oklch(0.25 0 0);
+  --success-foreground: oklch(0.985 0 0);
+  --warning: oklch(0.5 0 0);
+  --warning-foreground: oklch(0.985 0 0);
+  --info: oklch(0.4 0 0);
+  --page: oklch(0.98 0 0);
+  --sidebar: oklch(0.99 0 0);
+  --sidebar-foreground: oklch(0.2 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.95 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.91 0 0);
+  --sidebar-ring: oklch(0.55 0 0);
+}
+/* black and greys + one accent: blue (charts in shades of blue) */
+[data-palette="blue"] {
+  --foreground: oklch(0.145 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.5 0.17 258);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.96 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.965 0 0);
+  --muted-foreground: oklch(0.5 0 0);
+  --accent: oklch(0.955 0.02 258);
+  --accent-foreground: oklch(0.42 0.15 258);
+  --border: oklch(0.91 0 0);
+  --input: oklch(0.86 0 0);
+  --ring: oklch(0.6 0.14 258);
+  --chart-1: oklch(0.5 0.17 258);
+  --chart-2: oklch(0.32 0.1 258);
+  --chart-3: oklch(0.68 0.12 245);
+  --chart-4: oklch(0.8 0.07 240);
+  --chart-5: oklch(0.55 0 0);
+  --success: oklch(0.5 0.17 258);
+  --success-foreground: oklch(0.985 0 0);
+  --warning: oklch(0.3 0 0);
+  --warning-foreground: oklch(0.985 0 0);
+  --info: oklch(0.5 0.17 258);
+  --page: oklch(0.98 0 0);
+  --sidebar: oklch(0.99 0 0);
+  --sidebar-foreground: oklch(0.2 0 0);
+  --sidebar-primary: oklch(0.5 0.17 258);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.955 0.02 258);
+  --sidebar-accent-foreground: oklch(0.42 0.15 258);
+  --sidebar-border: oklch(0.91 0 0);
+  --sidebar-ring: oklch(0.6 0.14 258);
 }
 
 @layer base {

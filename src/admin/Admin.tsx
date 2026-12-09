@@ -52,7 +52,7 @@ export function AdminApp({ h }: { h: string }) {
     { k: "k", href: "#/admin/kody", label: "Kody i badania", icon: <BarcodeIcon /> },
   ]
   return (
-    <SidebarProvider defaultOpen={false} className="min-h-0 flex-1 font-mono">
+    <SidebarProvider defaultOpen={false} className="min-h-0 flex-1 font-admin">
       <Sidebar collapsible="icon" className="top-10 h-[calc(100svh-2.5rem)]">
         <SidebarHeader>
           <SidebarMenu><SidebarMenuItem><SidebarMenuButton size="lg" tooltip="SWD · Administrator" render={<a href="#/admin" />}>
@@ -165,7 +165,7 @@ function NewToolDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v
   }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="font-mono sm:max-w-md">
+      <DialogContent className="font-admin sm:max-w-md">
         <DialogHeader><DialogTitle>Nowe narzędzie</DialogTitle><DialogDescription>Narzędzie powstaje jako szkic v1 i nie jest widoczne w portalu do pierwszej publikacji.</DialogDescription></DialogHeader>
         <FieldGroup className="gap-3">
           <Field><FieldLabel htmlFor="nt-s">Skrót (na karcie)</FieldLabel><Input id="nt-s" placeholder="np. SB6/18" value={f.s} onChange={(e) => setF({ ...f, s: e.target.value })} /></Field>
@@ -228,7 +228,7 @@ function CodesPage() {
               <TableHeader><TableRow className="bg-muted/40"><TableHead className={th}>Kod</TableHead><TableHead className={th}>Narzędzie</TableHead><TableHead className={th}>Partia</TableHead><TableHead className={th}>Status</TableHead><TableHead className={th}>Użyty</TableHead><TableHead /></TableRow></TableHeader>
               <TableBody>{codes.slice(0, 40).map((c) => (
                 <TableRow key={c.code} className={cn(c.used && "text-muted-foreground")}>
-                  <TableCell className="font-semibold text-foreground">{c.code}</TableCell><TableCell>{TOOLS[c.tool].short}</TableCell><TableCell className="text-[11px]">{c.batch}</TableCell>
+                  <TableCell className="font-mono font-semibold text-foreground">{c.code}</TableCell><TableCell>{TOOLS[c.tool].short}</TableCell><TableCell className="text-[11px]">{c.batch}</TableCell>
                   <TableCell className="space-x-1">{c.used ? <Badge variant="secondary">użyty</Badge> : <Badge className="bg-success/10 text-success">wolny</Badge>}{c.test && <Badge className="bg-chart-3/10 text-chart-3">testowy</Badge>}</TableCell>
                   <TableCell>{c.used ? plDate(c.used.date) : "–"}</TableCell>
                   <TableCell className="text-right">{c.used?.exam && <Button size="xs" variant="ghost" onClick={() => setOpenExam(c.used!.exam)}><FolderOpenIcon data-icon="inline-start" />Otwórz wynik</Button>}</TableCell>
@@ -253,7 +253,7 @@ function CodesPage() {
             <TableBody>{exams.map((e) => (
               <TableRow key={e.id}>
                 <TableCell>{plDate(e.date)}</TableCell><TableCell>{TOOLS[e.tool].short} {e.test && <Badge className="ml-1 bg-chart-3/10 text-chart-3">testowe</Badge>}</TableCell><TableCell><Badge variant="outline">v{e.ver}</Badge></TableCell>
-                <TableCell>{e.code}</TableCell><TableCell>{e.age}</TableCell><TableCell>{({ female: "K", male: "M" } as any)[e.sex] || "–"}</TableCell>
+                <TableCell className="font-mono">{e.code}</TableCell><TableCell>{e.age}</TableCell><TableCell>{({ female: "K", male: "M" } as any)[e.sex] || "–"}</TableCell>
                 <TableCell>{e.tool === "b36" && e.result?.ok ? <span className="flex gap-1">{AREAS.map((a) => { const v = e.result.inactive.has(a.key) ? null : e.result.values[a.key]; return <span key={a.key} title={a.label} className="inline-grid w-6 place-items-center text-[11px] font-bold text-white" style={{ background: v == null ? "var(--muted-foreground)" : a.color, opacity: v == null ? 0.3 : 0.45 + (v / 10) * 0.55 }}>{v ?? "–"}</span> })}</span> : <span className="text-muted-foreground">opis słowny</span>}</TableCell>
                 <TableCell className="text-right"><Button size="xs" variant="outline" onClick={() => setOpenExam(e.id)}><FolderOpenIcon data-icon="inline-start" />Otwórz wynik</Button></TableCell>
               </TableRow>
@@ -296,7 +296,7 @@ function GenerateDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenC
   const fin = done != null && done >= N
   return (
     <Dialog open={open} onOpenChange={(v) => { onOpenChange(v); if (!v) setDone(null) }}>
-      <DialogContent className="font-mono sm:max-w-md">
+      <DialogContent className="font-admin sm:max-w-md">
         <DialogHeader><DialogTitle>Generuj kody dostępu</DialogTitle><DialogDescription>Od 1 do 4 000 000 w jednej partii. Duże partie generują się w tle — możesz zamknąć to okno.</DialogDescription></DialogHeader>
         <FieldGroup className="gap-3">
           <Field><FieldLabel>Narzędzie</FieldLabel><Sel label="Narzędzie" value={k} onChange={setK} size="default" items={ORDER.map((x) => [x, `${TOOLS[x].short} — prefiks ${TOOLS[x].prefix}, ${TOOLS[x].digits} cyfr`])} disabled={done != null} /></Field>

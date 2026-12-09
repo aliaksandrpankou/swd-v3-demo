@@ -112,7 +112,7 @@ test("pokaz: admin — nowa wersja, publikacja, powrót; szukanie kodu; generowa
   await test.step("Kody: szukanie użytego kodu i otwarcie wyniku", async () => {
     await page.goto("./#/admin/kody")
     await page.getByRole("tab", { name: /Badania/ }).click()
-    const code = (await page.getByRole("row").nth(1).getByRole("cell").filter({ hasText: /^(B36|PDJ)\d{9}$/ }).first().innerText()).trim()
+    const code = (await page.getByRole("row").nth(1).getByRole("cell").filter({ hasText: /^(B36|DKCP)\d{9}$/ }).first().innerText()).trim()
     await page.getByLabel("Szukaj kodu we wszystkich narzędziach").fill(code)
     await expect(page.getByText(/^użyty /).first()).toBeVisible()
     await page.getByRole("button", { name: "Otwórz wynik" }).first().click()
