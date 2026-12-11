@@ -48,8 +48,8 @@ export function ObsRows({ items, values, onChange, missing = [], highlight }: {
 }
 
 /** B3/6 "Wyniki surowe testów": number, label, raw score, range. The message under a field appears on leaving it. */
-export function ScoreRows({ items, values, errs, onChange, onError, highlight }: {
-  items: readonly AnswerItem[]; values: Record<string, string>; errs: Record<string, string>
+export function ScoreRows({ items, values, errs, onChange, onError, highlight, inactive }: {
+  items: readonly AnswerItem[]; values: Record<string, string>; errs: Record<string, string>; inactive?: ReadonlySet<string>
   onChange: (id: string, v: string) => void; onError: (id: string, message: string) => void; highlight?: string
 }) {
   const th = "text-[11px] tracking-wide text-muted-foreground uppercase"
@@ -65,7 +65,16 @@ export function ScoreRows({ items, values, errs, onChange, onError, highlight }:
         <TableBody>
           {items.map((f) => {
             if (f.kind !== "number") return null
-            const label = f.label ?? f.id, n = label.split(".")[0], err = errs[f.id], v = values[f.id] ?? "", ok = String(v).trim() !== "" && !numberError(f, v)
+            const label = f.label ?? f.id, n = label.split(".")[0]
+            if (inactive?.has(f.id)) return (
+              <TableRow key={f.id} className="align-top text-muted-foreground/60 hover:bg-transparent">
+                <TableCell className="pt-3.5 font-mono text-xs font-semibold">{n}</TableCell>
+                <TableCell className="pt-3.5 whitespace-normal"><label htmlFor={"r-" + f.id}>{label.replace(/^\w+\.\s*/, "")}</label> <span className="text-xs">– nie dotyczy tego wieku</span></TableCell>
+                <TableCell className="text-right"><Input id={"r-" + f.id} disabled value="" placeholder="–" className="ml-auto h-9 w-28 bg-muted/50 text-right font-mono text-sm md:text-sm" /></TableCell>
+                <TableCell className="pt-3.5 font-mono text-xs max-sm:hidden">{fmt(f.min)}–{fmt(f.max)}</TableCell>
+              </TableRow>
+            )
+            const err = errs[f.id], v = values[f.id] ?? "", ok = String(v).trim() !== "" && !numberError(f, v)
             return (
               <TableRow key={f.id} className={cn("group/row align-top focus-within:bg-primary/5 hover:bg-muted/30", f.id === highlight && HL)}>
                 <TableCell className={cn("pt-3.5 font-mono text-xs font-semibold", ok ? "text-success" : "text-muted-foreground/60")}>{n}</TableCell>

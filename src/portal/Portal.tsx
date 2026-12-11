@@ -289,7 +289,9 @@ function ObsStep({ E }: { E: ExamState }) {
 /* step 3 (B3/6): raw scores — the "tests" step of the definition, only the fields active for the age group */
 function ScoresStep({ E }: { E: ExamState }) {
   const st = stepsOf(E).find((s) => s.id === "tests")!
-  const g = currentGroup(E), off = inactiveTests(E.def, g.id)
+  const g = currentGroup(E), off = inactiveTests(E.def, g.id), offIds = new Set(off.map((f) => f.id))
+  // every test of the form in its order: the ones not run at this age stay in the list, disabled, so nothing is lost while typing
+  const shown = (E.def.form.steps.find((s: any) => s.id === "tests")?.fields ?? []).map((f: any) => st.items.find((i) => i.id === f.id) ?? f) as typeof st.items
   const filled = st.items.filter((f) => String(E.raw[f.id] ?? "").trim() !== "" && !numberError(f, E.raw[f.id])).length
   const nErr = Object.values(E.errs).filter(Boolean).length
   const focusFirst = () => setTimeout(() => (document.querySelector('[aria-invalid="true"]') as HTMLElement | null)?.focus(), 30)
@@ -308,9 +310,9 @@ function ScoresStep({ E }: { E: ExamState }) {
   return (
     <>
       <p className={lead}><b>Wyniki surowe testów.</b> Wpisz wyniki surowe (Ws) z arkusza odpowiedzi. Wiek <b className="font-mono">{E.age!.text}</b> — grupa norm <b className="font-mono whitespace-nowrap">{g.from}–{g.to}</b>.</p>
-      {off.length > 0 && <div className="mb-4"><Notice>Testy nieprzeprowadzane w tym wieku są ukryte: <b>{off.map((f) => f.label.split(".")[0]).join(", ")}</b>.</Notice></div>}
+      {off.length > 0 && <div className="mb-4"><Notice>Testy nieprzeprowadzane w tym wieku są wyszarzone i nieaktywne: <b>{off.map((f) => f.label.split(".")[0]).join(", ")}</b>.</Notice></div>}
       {E.showErr && nErr > 0 && <div className="mb-4"><Notice tone="destructive">{anyRange ? MSG.scores : MSG.form} Popraw pola: {nErr}.</Notice></div>}
-      <ScoreRows items={st.items} values={E.raw} errs={E.errs} onChange={(id, v) => { E.raw[id] = v; bump() }} onError={(id, m) => { if (m) E.errs[id] = m; else delete E.errs[id]; bump() }} />
+      <ScoreRows items={shown} inactive={offIds} values={E.raw} errs={E.errs} onChange={(id, v) => { E.raw[id] = v; bump() }} onError={(id, m) => { if (m) E.errs[id] = m; else delete E.errs[id]; bump() }} />
       <p className="mt-2.5 flex items-center gap-1.5 text-xs text-muted-foreground/80"><InfoIcon className="size-3.5" />Liczby dziesiętne wpisuj z przecinkiem lub kropką. Znak minus może być dowolny (-, −, –).</p>
       <Actions left={<Progress done={filled} total={st.items.length} label="Wpisano" />}><NextBtn onClick={onNext} /></Actions>
     </>
