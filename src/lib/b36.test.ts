@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { loadToolData, type ToolData } from "@/lib/tool-data"
 import { b36Steps, caseFill, checkToolMetric, checkStep, completeB36, inactiveTests, numberError, shiftToPast, type B36View } from "@/lib/b36"
+import { parseNum } from "@/lib/model"
 
 // What the B3/6 screens are fed with: the portal path (metric → behaviour → raw scores → result), on every
 // reference case, must give the STEN the client's calculator gives.
@@ -158,5 +159,14 @@ describe("B3/6 tests grid on the client's printed report (M, 01.02.2020, examine
     expect(["sum_a", "sum_b", "sum_c", "sum_g", "sum_P", "sum_ES", "sum_KE", "area_poz", "area_mot", "area_es", "area_ke"].map(v)).toEqual([22, 10, 27, 15, 38, 9, 37, 9, 2, 4, 10])
     expect(v("ws_t22")).toBe(4.7)
     expect([v("sum_f"), v("sten_t7b"), v("pisanie")]).toEqual([null, null, null])
+  })
+})
+
+describe("every minus sign counts as a minus", () => {
+  const signs = ["-", "\u2010", "\u2011", "\u2012", "\u2013", "\u2014", "\u2015", "\u2212", "\u2043", "\u207b", "\u208b", "\u2796", "\u02d7", "\ufe63", "\uff0d"]
+  it.each(signs)("U+%#x before a number is a minus, not text", (sign) => {
+    expect(parseNum(`${sign}5`)).toEqual({ v: -5 })
+    expect(parseNum(`${sign} 2,5`)).toEqual({ v: -2.5 })
+    expect(parseNum(`${sign}`)).toEqual({ bad: true })
   })
 })

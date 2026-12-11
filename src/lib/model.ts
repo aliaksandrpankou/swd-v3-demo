@@ -15,9 +15,9 @@ export const plDate = (iso?: string) => (iso ? iso.split("-").reverse().join("."
 export const nowHM = () => new Date().toLocaleTimeString("pl-PL").slice(0, 5)
 export const slugify = (s: string) =>
   s.replace(/ł/g, "l").replace(/Ł/g, "L").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 32)
-/** Accepts every minus sign people type (- − – — ‐ ‑) and a decimal comma. */
+/** Accepts every minus sign people type (hyphen-minus, U+2010–U+2015 dashes, U+2212 minus and look-alikes) and a decimal comma. */
 export function parseNum(rawValue: unknown): { empty?: true; bad?: true; v?: number } {
-  const s = String(rawValue ?? "").trim().replace(/[−–—‐‑﹣－]/g, "-").replace(",", ".").replace(/\s+/g, "")
+  const s = String(rawValue ?? "").trim().replace(/[\u2010-\u2015\u2043\u207b\u208b\u2212\u2796\u02d7\ufe58\ufe63\uff0d]/g, "-").replace(",", ".").replace(/\s+/g, "")
   if (s === "") return { empty: true }
   if (!/^-?\d+(\.\d+)?$/.test(s)) return { bad: true }
   return { v: Number(s) }
