@@ -139,3 +139,24 @@ describe("example dates", () => {
     expect(shiftToPast("2020-08-01", "2025-10-15", "2026-12-09")).toEqual(["2020-08-01", "2025-10-15"])
   })
 })
+
+describe("B3/6 tests grid on the client's printed report (M, 01.02.2020, examined 15.03.2023)", () => {
+  const raw: Record<string, string> = { t1: "5", t18: "8", t23: "10", t9: "5", t11: "0", t2: "11", t3: "2", t6: "28", t17: "11", t22: "4,7", t7a: "230", t4: "12", t5: "18", t24: "0", t15: "7", t19: "16", t20: "8", t21: "12" }
+  const run = () => {
+    const m = checkToolMetric(data, metricOf("2020-02-01", "2023-03-15"), TODAY, 1)
+    if (!m.ok) throw new Error(JSON.stringify(m.errors))
+    const r = completeB36(data, m.demographics, m.details, raw, "B36TEST0002")
+    if (!r.ok) throw new Error(r.error)
+    return r
+  }
+  it("groups the tests as the report prints them, from the definition", () => {
+    expect(run().testGroups.map((g) => g.tests.join("+"))).toEqual(["t1+t18+t23", "t9+t10+t11+t12+t14", "t2+t3+t6", "t17", "t22", "t7a", "t7b+t8", "t4+t5", "t24", "t13", "t15+t16", "t19", "t20", "t21"])
+  })
+  it("w.p. and sums equal the printed ones; inactive tests and sums are dashes", () => {
+    const r = run(), v = (k: string) => (r.inactive.has(k) ? null : r.values[k])
+    expect(["t1", "t18", "t23", "t9", "t11", "t2", "t3", "t6", "t17", "t22", "t7a", "t4", "t5", "t24", "t15", "t19", "t20", "t21"].map((t) => v("sten_" + t))).toEqual([2, 10, 10, 7, 3, 10, 7, 10, 10, 5, 2, 6, 9, 1, 10, 10, 8, 9])
+    expect(["sum_a", "sum_b", "sum_c", "sum_g", "sum_P", "sum_ES", "sum_KE", "area_poz", "area_mot", "area_es", "area_ke"].map(v)).toEqual([22, 10, 27, 15, 38, 9, 37, 9, 2, 4, 10])
+    expect(v("ws_t22")).toBe(4.7)
+    expect([v("sum_f"), v("sten_t7b"), v("pisanie")]).toEqual([null, null, null])
+  })
+})

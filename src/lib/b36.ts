@@ -154,8 +154,38 @@ export interface B36View {
   /** The STEN level bands of the definition (1–2 niski … 9–10 wysoki), for the charts' level labels. */
   readonly bands: readonly { readonly from: number; readonly to: number; readonly label: string }[]
   readonly report: TextReport
+  /** The raw-score tests grouped by scale, as the definition's calculation builds the scales (for the tests grid). */
+  readonly testGroups: readonly TestGroup[]
 }
 export type B36Outcome = B36View | { readonly ok: false; readonly error: string }
+
+/** Tests of one scale that are summed together (`sum`: the indicator holding their sum); a lone test has no `sum`. */
+export interface TestGroup { readonly scale: string; readonly sum?: string; readonly tests: readonly string[] }
+
+/**
+ * The tests behind each scale (the report table's non-area rows), read from the calculation steps:
+ * a norm lookup on a sum is one summed group, a composite is its inputs' groups in order.
+ * A group contained in a larger one of the same scale (Czytanie: litery alone, then litery + słowa) is dropped.
+ */
+export function testGroupsOf(definition: ToolDefinition): TestGroup[] {
+  const steps = new Map(definition.calculation.steps.map((s) => [s.output, s]))
+  const walk = (out: string, scale: string): TestGroup[] => {
+    const leaf = /^sten_(t\w+)$/.exec(out)
+    if (leaf) return [{ scale, tests: [leaf[1]] }]
+    const step = steps.get(out)
+    if (!step) return []
+    if (step.kind === "composite") return step.inputs.flatMap((i) => walk(i.indicator, scale))
+    if (step.kind === "normLookup") {
+      const sum = steps.get(step.input)
+      if (sum?.kind === "composite") return [{ scale, sum: step.input, tests: sum.inputs.flatMap((i) => walk(i.indicator, scale).flatMap((g) => g.tests)) }]
+    }
+    return []
+  }
+  return definition.report.resultsTable.rows.filter((r) => !r.indicator.startsWith("area_")).flatMap((row) => {
+    const all = walk(row.indicator, row.indicator)
+    return all.filter((g) => !all.some((o) => o !== g && o.tests.length > g.tests.length && g.tests.every((t) => o.tests.includes(t))))
+  })
+}
 
 function toView(definition: ToolDefinition, result: CalculationResult, report: TextReport): B36View {
   const group = definition.ageGroups.find((g) => g.id === result.ageGroup)!
@@ -171,7 +201,7 @@ function toView(definition: ToolDefinition, result: CalculationResult, report: T
   return {
     ok: true, group: { id: group.id, from: group.from, to: group.to },
     values: result.values, levels: result.levels, intervals, inactive: new Set(result.inactive),
-    rows: definition.report.resultsTable.rows, tests: tests.map((f) => ({ id: f.id, label: f.label })), bands, report,
+    rows: definition.report.resultsTable.rows, tests: tests.map((f) => ({ id: f.id, label: f.label })), bands, report, testGroups: testGroupsOf(definition),
   }
 }
 

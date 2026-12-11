@@ -613,7 +613,7 @@ function CasesView() {
 function runRowsIdle() { const d = dataOf(editV()); return d ? d.cases.map((c) => ({ id: c.id, ...caseMeta(d, c, todayISO()), areas: Object.entries((c.expected.areas ?? {}) as Record<string, number | null>).map(([label, sten]) => ({ label, sten })), ok: false, diffs: [] })) : [] }
 function VizView({ def }: { def: any }) {
   const isB = BS.key === "b36", dis = ro()
-  const items = ["Baner narzędzia", "Komunikat w ramce (odpowiedzialność diagnosty)", "Podsumowanie metryczki: Osoba badana (pole do wpisania ręcznie), data urodzenia, data badania, wiek, płeć, kod", ...(isB ? ["Profil obszarów (STEN + przedziały ufności 90% i 95%)", "Profil skal pogrupowany według obszarów", "Tabela wyników z oznaczeniem mocnych i słabszych stron", "Wyniki testów (Ws → STEN)"] : ["Tabela B: wynik B → poziom klasy"]), "Opis wyników ze słownika (wersje: dziewczynka / chłopiec)", ...(isB ? ["Zalecenia"] : [])]
+  const items = ["Baner narzędzia", "Komunikat w ramce (odpowiedzialność diagnosty)", "Podsumowanie metryczki: Osoba badana (pole do wpisania ręcznie), data urodzenia, data badania, wiek, płeć, kod", ...(isB ? ["Profil obszarów (STEN + przedziały ufności 90% i 95%)", "Profil skal pogrupowany według obszarów", "Tabela wyników z oznaczeniem mocnych i słabszych stron", "Tabela testów (w.s., w.p., suma)"] : ["Tabela B: wynik B → poziom klasy"]), "Opis wyników ze słownika (wersje: dziewczynka / chłopiec)", ...(isB ? ["Zalecenia"] : [])]
   let chart: ReactNode = null
   const data = isB ? peekToolData("b3-6") : null, c07 = data?.cases.find((c) => c.id === "b36-07")
   if (data && c07) { const r: any = caseResult(data, c07, todayISO())

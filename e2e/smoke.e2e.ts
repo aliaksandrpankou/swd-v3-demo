@@ -60,7 +60,8 @@ test("pokaz: B3/6 b36-07, DKCP pdj-02, przypadki testowe", async ({ page }) => {
     await expect(page.getByText("Wyniki surowe testów.")).toBeVisible()
     await page.getByRole("button", { name: "Dalej" }).click()
     await confirmNext(page)
-    await expect(page.getByRole("heading", { name: "Wizualizacja wyników" })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Podsumowanie metryczki" })).toBeVisible()
+    await page.getByRole("button", { name: /Tabela wyników/ }).click() // on screen only, collapsed by default
     const table = page.locator("table").filter({ hasText: "Obszary" }).first()
     for (const [area, sten] of Object.entries(caseOf(B36, "b36-07").expected.areas as Record<string, number>)) {
       const row = table.getByRole("row").filter({ has: page.getByText(area, { exact: true }) })

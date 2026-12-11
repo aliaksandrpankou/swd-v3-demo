@@ -135,24 +135,132 @@ export function ScalesChart({ r }: { r: B36View }) {
   return <StenChart title="Zdolności / umiejętności" items={scalesOf(r)} bands={r.bands} colW={52} areas={AREAS} className="min-w-[620px]" />
 }
 
-function Legend({ areas }: { areas: Indicator[] }) {
+/* ---------------- report profile: the client's printed layout ---------------- */
+
+/** A cell of a row under or above the chart: `span` columns wide. */
+type Cell = { span: number; text: string }
+const BAND_GREY = ["transparent", "color-mix(in oklch, var(--foreground) 11%, transparent)", "color-mix(in oklch, var(--foreground) 28%, transparent)", "color-mix(in oklch, var(--foreground) 11%, transparent)", "transparent"]
+
+/**
+ * One STEN chart as in the client's printed report: rotated column titles above the grid, the 1–10 scale on both
+ * sides, grey level bands (5–6 darkest), a grey 90% box with thin 95% whiskers and a black dot for the STEN,
+ * dots joined inside one area. Rows of cells (`top`, `bottom`) share the column widths. Monochrome: theme tokens only.
+ */
+function ProfileChart({ title, label, items, bands, top, bottom, pad, colW = 40 }: {
+  title: string; label: string; items: Indicator[]; bands: readonly Band[]; top?: string[]; bottom?: { cells: Cell[] }; pad?: boolean; colW?: number
+}) {
+  const LW = 34, RW = 28, ROW = 20, HH = 150, H = 280
+  const hasTop = !!top || pad, hy = hasTop ? ROW : 0, py = hy + HH
+  const n = items.length, X1 = LW + n * colW, W = X1 + RW, HT = py + H + (bottom ? ROW : 0) + 1
+  const y = (v: number) => py + (10.5 - v) * (H / 10)
+  const cx = (i: number) => LW + i * colW + colW / 2
+  const ink = "var(--foreground)"
+  const rotated = (lines: string[], x: number, bold = false) => lines.map((ln, j) => {
+    const lx = x + (j - (lines.length - 1) / 2) * 12.5 + 4, ly = py - 7
+    return <text key={j} x={lx} y={ly} transform={`rotate(-90 ${lx} ${ly})`} fontSize={10.5} fontWeight={bold ? 700 : 400} fill={ink}>{ln}</text>
+  })
+  const row = (yy: number, cells: { x: number; w: number; text: string }[]) => cells.map((c, i) => (
+    <g key={i}><rect x={c.x} y={yy} width={c.w} height={ROW} fill="var(--background)" stroke={ink} strokeWidth={0.8} /><text x={c.x + c.w / 2} y={yy + 14} textAnchor="middle" fontSize={11} fontWeight={600} fill={ink}>{c.text}</text></g>
+  ))
+  let at = 0
+  const bottomCells = bottom?.cells.map((c) => { const x = LW + at * colW; at += c.span; return { x, w: c.span * colW, text: c.text } })
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground print:text-[8.5pt]">
-      <span className="inline-flex items-center gap-1.5"><i className="size-2.5 bg-foreground" />STEN</span>
-      <span className="inline-flex items-center gap-1.5"><i className="h-3.5 w-2.5 border border-foreground bg-background" />przedział ufności 90%</span>
-      <span className="inline-flex items-center gap-1.5"><i className="h-3.5 w-px bg-foreground" />przedział ufności 95%</span>
-      <span>– nie dotyczy wieku</span>
-      <span className="flex flex-wrap gap-x-3 gap-y-1 sm:ml-auto">{areas.map((a) => <span key={a.key} className="inline-flex items-center gap-1.5"><i className="size-2.5 rounded-full" style={{ background: a.color }} /><b style={{ color: a.color }}>{a.tag}</b> {a.label}</span>)}</span>
+    <svg viewBox={`0 0 ${W} ${HT}`} role="img" aria-label={title} className="block h-auto print:min-w-0" style={{ flex: `${W} ${W} ${W}px`, minWidth: W, maxWidth: W * 1.4 }}>
+      {top && row(0, [{ x: 0, w: LW, text: "sten" }, ...top.map((t, i) => ({ x: LW + i * colW, w: colW, text: t }))])}
+      <rect x={0} y={hy} width={X1} height={HH + H} fill="none" stroke={ink} strokeWidth={0.8} />
+      {bands.map((b, i) => <rect key={b.label} x={LW} y={y(b.to + 0.5)} width={X1 - LW} height={y(b.from - 0.5) - y(b.to + 0.5)} fill={BAND_GREY[i] ?? "transparent"} />)}
+      <line x1={0} x2={X1} y1={py} y2={py} stroke={ink} strokeWidth={0.8} />
+      {Array.from({ length: n + 1 }, (_, i) => {
+        const edge = i === 0 || i === n || items[i - 1].group !== items[i].group
+        return <line key={i} x1={LW + i * colW} x2={LW + i * colW} y1={hy} y2={py + H} stroke={ink} strokeWidth={edge ? 0.9 : 0.5} strokeOpacity={edge ? 1 : 0.45} />
+      })}
+      {Array.from({ length: 10 }, (_, i) => i + 1).map((v) => (
+        <g key={v}>
+          <text x={LW - 8} y={y(v) + 4} textAnchor="end" fontSize={11.5} fontWeight={700} fill={ink}>{v}</text>
+          <text x={X1 + 11} y={y(v) + 4} fontSize={11.5} fontWeight={700} fill={ink}>{v}</text>
+        </g>
+      ))}
+      <text x={LW / 2 + 4} y={py - 7} transform={`rotate(-90 ${LW / 2 + 4} ${py - 7})`} fontSize={10.5} fontWeight={700} fill={ink}>{label}</text>
+      {items.map((it, i) => {
+        const prev = items[i - 1]
+        return prev && prev.v != null && it.v != null && prev.group === it.group
+          ? <line key={"l" + i} x1={cx(i - 1)} y1={y(prev.v)} x2={cx(i)} y2={y(it.v)} stroke={ink} strokeWidth={1} />
+          : null
+      })}
+      {items.map((it, i) => {
+        const x = cx(i), c95 = it.ci?.[95], c90 = it.ci?.[90]
+        const lines = wrap(`${it.key.startsWith("area_") ? "" : it.tag + ". "}${it.label}`, 24).slice(0, 3)
+        const tip = it.v == null ? `${it.label}: nie dotyczy wieku` : `${it.label}: STEN ${it.v}${it.row ? ` (${it.row.level}); ${it.row.interval}` : ""}`
+        return (
+          <g key={it.key}>
+            <title>{tip}</title>
+            {rotated(lines, x)}
+            {it.v != null && (
+              <>
+                {c95 && <line x1={x} x2={x} y1={y(Math.min(10.5, c95[1]))} y2={y(Math.max(0.5, c95[0]))} stroke={ink} strokeWidth={0.7} />}
+                {c90 && <rect x={x - 7} y={y(Math.min(10.5, c90[1]))} width={14} height={y(Math.max(0.5, c90[0])) - y(Math.min(10.5, c90[1]))} fill="var(--muted-foreground)" fillOpacity={0.55} />}
+                <circle cx={x} cy={y(it.v)} r={3.6} fill={ink} />
+              </>
+            )}
+          </g>
+        )
+      })}
+      {bottom && bottomCells && row(py + H, [{ x: 0, w: LW, text: "sten" }, ...bottomCells])}
+    </svg>
+  )
+}
+
+/** The scales (a–m by area) with the STEN row above and the area sums below, and the areas chart beside it. */
+function ReportProfile({ r }: { r: B36View }) {
+  const scales = scalesOf(r), areas = areasOf(r)
+  const num = (key: string) => (r.inactive.has(key) || typeof r.values[key] !== "number" ? undefined : r.values[key])
+  const sumOf = (a: (typeof AREAS)[number]) => num("sum_" + a.short) ?? (a.scales.length === 1 ? num(a.scales[0]) : undefined)
+  return (
+    <div className="flex w-max min-w-full items-start gap-6 print:w-full print:gap-4">
+      <ProfileChart title="Zdolności / umiejętności" label="Zdolności / umiejętności" items={scales} bands={r.bands}
+        top={scales.map((s) => (s.v == null ? "–" : String(s.v)))}
+        bottom={{ cells: AREAS.map((a) => ({ span: a.scales.length, text: `${a.short}: ${fmtOr(sumOf(a))}` })) }} />
+      <ProfileChart title="Obszary" label="Obszary" items={areas} bands={r.bands} pad colW={40}
+        bottom={{ cells: areas.map((a) => ({ span: 1, text: fmtOr(a.v) })) }} />
     </div>
   )
 }
-function Figure({ title, children }: { title: string; children: ReactNode }) {
+const fmtOr = (v?: number) => (v == null ? "–" : fmt(v))
+
+/**
+ * The tests table of the client's report: one column per test, grouped by scale; rows w.s. (raw), w.p. (the
+ * test's STEN), suma (of the scale's group). A lone test's w.p. runs over the suma row. "–" = not applicable.
+ */
+function TestsGrid({ r }: { r: B36View }) {
+  const label = new Map(r.tests.map((t) => [t.id, t.label]))
+  const num = (key: string) => (r.inactive.has(key) || typeof r.values[key] !== "number" ? undefined : r.values[key])
+  const cols = r.testGroups.flatMap((g) => g.tests)
+  const cell = "border border-foreground/70 px-0.5 py-1 text-center align-middle print:py-0.5"
   return (
-    <figure className="mb-4 break-inside-avoid">
-      <figcaption className="mb-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase print:text-[8.5pt]">{title}</figcaption>
-      <div className="overflow-x-auto bg-background ring-1 ring-border print:overflow-visible" tabIndex={0} role="group" aria-label={`${title} (przewiń w bok)`}>{children}</div>
-    </figure>
+    <table className="w-full table-fixed border-collapse text-[11px] print:text-[7.5pt]">
+      <thead>
+        <tr>
+          <th className={cn(cell, "w-9 font-semibold")}><span className="block [writing-mode:vertical-rl] rotate-180 whitespace-nowrap py-1">Testy / wskaźniki</span></th>
+          {cols.map((id) => <th key={id} className={cn(cell, "font-semibold")}><span className="block [writing-mode:vertical-rl] rotate-180 whitespace-nowrap py-1 text-left">{label.get(id) ?? id}</span></th>)}
+        </tr>
+      </thead>
+      <tbody className="font-mono">
+        <tr><th scope="row" className={cn(cell, "font-sans font-semibold")}>w.s.</th>{cols.map((id) => <td key={id} className={cell}>{fmtOr(num("ws_" + id))}</td>)}</tr>
+        <tr>
+          <th scope="row" className={cn(cell, "font-sans font-semibold")}>w.p.</th>
+          {r.testGroups.flatMap((g) => g.tests.map((id) => <td key={id} rowSpan={g.sum ? 1 : 2} className={cn(cell, "font-bold")}>{fmtOr(num("sten_" + id))}</td>))}
+        </tr>
+        <tr>
+          <th scope="row" className={cn(cell, "font-sans font-semibold")}>suma:</th>
+          {r.testGroups.filter((g) => g.sum).map((g) => <td key={g.sum} colSpan={g.tests.length} className={cn(cell, "font-bold")}>{fmtOr(num(g.sum!))}</td>)}
+        </tr>
+      </tbody>
+    </table>
   )
+}
+/** A frame that scrolls sideways on a narrow screen and shows everything on paper. */
+function Scroll({ label, children }: { label: string; children: ReactNode }) {
+  return <div className="mb-4 overflow-x-auto bg-background print:mb-3 print:overflow-visible break-inside-avoid" tabIndex={0} role="group" aria-label={`${label} (przewiń w bok)`}>{children}</div>
 }
 
 /* ---------------- shared blocks ---------------- */
@@ -177,17 +285,22 @@ function sexLabel(E: ResultInput): string {
   const option = E.def?.metric?.fields?.find((f: any) => f.id === "sex")?.options?.find((o: any) => o.value === E.metric.sex)
   return option?.label ?? ({ female: "Kobieta", male: "Mężczyzna" } as Record<string, string>)[E.metric.sex] ?? "–"
 }
-/** Podsumowanie metryczki (spec Ekran 4, RAMKA1): the name is a blank line to fill in on the printout. */
+/** Podsumowanie metryczki as the client's report prints it: plain "label: value" pairs in two columns; the name is a blank line to fill in. */
 function Summary({ E }: { E: ResultInput }) {
+  const pairs: [string, ReactNode][] = [
+    ["Osoba badana", BLANK],
+    ["Data urodzenia", plDate(E.metric.birthDate)],
+    ["Data badania", plDate(E.metric.examinationDate)],
+    ["Wiek", <span className="font-mono">{E.age.text}</span>],
+    ["Płeć", sexLabel(E)],
+    ["Kod badania", <span className="font-mono">{E.codeRec.code}</span>],
+  ]
   return (
-    <Cells className="sm:grid-cols-3" cells={[
-      { label: "Osoba badana", value: BLANK },
-      { label: "Data urodzenia", value: plDate(E.metric.birthDate) },
-      { label: "Data badania", value: plDate(E.metric.examinationDate) },
-      { label: "Wiek", value: <span className="font-mono font-semibold">{E.age.text}</span> },
-      { label: "Płeć", value: sexLabel(E) },
-      { label: "Kod badania", value: <span className="font-mono">{E.codeRec.code}</span> },
-    ]} />
+    <dl className="grid gap-x-10 gap-y-1 text-[13.5px] break-inside-avoid sm:grid-flow-col sm:grid-rows-3 print:grid-flow-col print:grid-rows-3 print:text-[11pt]">
+      {pairs.map(([label, value]) => (
+        <div key={label} className="flex items-baseline gap-3"><dt className="w-32 shrink-0 text-muted-foreground print:w-28 print:text-foreground">{label}:</dt><dd className="min-w-0 flex-1 break-words">{value}</dd></div>
+      ))}
+    </dl>
   )
 }
 function Mark({ v }: { v?: number }) {
@@ -233,20 +346,6 @@ function ResultTable({ r }: { r: B36View }) {
     </Card>
   )
 }
-function TestsTable({ E, r }: { E: ResultInput; r: B36View }) {
-  const th = "text-[11px] text-muted-foreground uppercase"
-  return (
-    <Table className="text-[13px]">
-      <TableHeader><TableRow><TableHead className={th}>Test</TableHead><TableHead className={cn(th, "text-right")}>Wynik surowy</TableHead><TableHead className={cn(th, "text-right")}>STEN</TableHead></TableRow></TableHeader>
-      <TableBody>{r.tests.map((f) => {
-        const k = "sten_" + f.id
-        if (r.inactive.has(k)) return <TableRow key={f.id} className="text-muted-foreground/60"><TableCell>{f.label}</TableCell><TableCell className="text-right">–</TableCell><TableCell className="text-right">– <span className="text-xs">nie dotyczy wieku</span></TableCell></TableRow>
-        return <TableRow key={f.id}><TableCell className="whitespace-normal">{f.label}</TableCell><TableCell className="text-right font-mono">{fmt(E.ansNum?.[f.id])}</TableCell><TableCell className="text-right font-mono font-bold">{r.values[k]}</TableCell></TableRow>
-      })}</TableBody>
-    </Table>
-  )
-}
-
 /* ---------------- export and e-mail ---------------- */
 
 /** RAMKA3: PDF through the browser's print (file name raport_<kod>), e-mail simulated with the spec's messages. */
@@ -294,7 +393,7 @@ function Description({ paras, recs }: { paras: readonly string[]; recs: readonly
   return (
     <>
       <Sec>Opis wyników</Sec>
-      <div className="border-l-[3px] border-primary/20 pl-4 text-[13.5px] leading-[1.75] text-foreground/85 print:border-l-2 print:pl-3 print:text-[11pt] print:leading-normal print:text-foreground [&>p]:mb-3 [&>p:first-child]:text-foreground">
+      <div className="border-l-[3px] border-primary/20 pl-4 text-[13.5px] leading-[1.75] text-foreground/85 print:border-l-2 print:pl-3 print:text-[11pt] print:leading-normal print:text-foreground [&>p]:mb-3 [&>p]:break-inside-avoid [&>p:first-child]:text-foreground">
         {paras.map((p, i) => <p key={i}>{p}</p>)}
       </div>
       {items.length > 0 && (<>
@@ -314,25 +413,27 @@ function Heading({ children }: { children: ReactNode }) {
 
 /* ---------------- results ---------------- */
 
-/** B3/6 result in the order of the specification (Ekran 4): metric summary, charts, table, description, recommendations, PDF/e-mail. */
+/**
+ * B3/6 result in the order of the client's report: metric summary, tests table, STEN row and the two charts,
+ * description, recommendations, PDF/e-mail. The table with intervals and strong/weak marks stays on screen only.
+ */
 export function B36Result({ E, compact }: { E: ResultInput; compact?: boolean }) {
   const r = E.result as B36View | { ok: false; error: string } | undefined
   if (!r || !r.ok) return <ResultError message={r?.error ?? "Brak wyniku badania."} />
-  const d = splitAtResultsTable(r.report), areas = areasOf(r)
+  const d = splitAtResultsTable(r.report)
   return (
     <article className={cn("bg-background", !compact && ARTICLE)}>
       {!compact && <Heading>{TEXTS.heading}</Heading>}
       <Sec first>Podsumowanie metryczki</Sec>
       <Summary E={E} />
-      <Sec extra={`grupa norm ${r.group.from}–${r.group.to}`}>Wizualizacja wyników</Sec>
-      <Legend areas={areas} />
-      <Figure title="Zdolności / umiejętności"><ScalesChart r={r} /></Figure>
-      <Figure title="Obszary"><StenChart title="Obszary" items={areas} bands={r.bands} colW={104} className="min-w-[500px]" /></Figure>
-      <Sec>{TEXTS.resultsTable.caption}</Sec>
-      <ResultTable r={r} />
+      <div className="mt-5 print:mt-3">
+        <Scroll label="Testy / wskaźniki"><div className="min-w-[760px] print:min-w-0"><TestsGrid r={r} /></div></Scroll>
+        <Scroll label="Profil STEN"><ReportProfile r={r} /></Scroll>
+      </div>
+      <p className="-mt-2 mb-2 text-xs text-muted-foreground print:hidden">Grupa norm {r.group.from}–{r.group.to}. „–” – nie dotyczy wieku.</p>
       <Collapsible className="mt-3 print:hidden">
-        <CollapsibleTrigger render={<Button variant="ghost" size="sm" className="group/c text-muted-foreground" />}><CaretDownIcon className="transition-transform group-data-panel-open/c:rotate-180" />Wyniki testów (Ws → STEN)</CollapsibleTrigger>
-        <CollapsibleContent className="mt-2 overflow-x-auto ring-1 ring-border"><TestsTable E={E} r={r} /></CollapsibleContent>
+        <CollapsibleTrigger render={<Button variant="ghost" size="sm" className="group/c h-auto min-h-7 whitespace-normal py-1 text-left text-muted-foreground" />}><CaretDownIcon className="shrink-0 transition-transform group-data-panel-open/c:rotate-180" />{TEXTS.resultsTable.caption} (przedziały ufności, mocne i słabsze strony)</CollapsibleTrigger>
+        <CollapsibleContent className="mt-2"><ResultTable r={r} /></CollapsibleContent>
       </Collapsible>
       <Description paras={d.before} recs={d.after} />
       {!compact && <ResultActions E={E} />}
