@@ -65,7 +65,7 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* default = "Kolorowa"; [data-palette="color"] also scopes it for the preview swatches */
+/* base tokens = "Kolorowa" (the app default is "mono", set on <html> by Appearance.tsx); [data-palette="color"] also scopes it for the preview swatches */
 :root,
 [data-palette="color"] {
   --font-open-sans: "Open Sans", system-ui, sans-serif;

@@ -10,17 +10,17 @@ import { Separator } from "@/components/ui/separator"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 
 const PALETTES = [
-  { value: "mono", label: "Czarno-biała", hint: "Tylko czerń i odcienie szarości, jak strona Pracowni. Czerwony zostaje tylko dla błędów." },
+  { value: "mono", label: "Czarno-biała", hint: "Domyślna. Tylko czerń i odcienie szarości, jak strona Pracowni. Czerwony zostaje tylko dla błędów." },
   { value: "blue", label: "Czerń + niebieski", hint: "Czarno-biała z jednym kolorem akcentu: niebieskim." },
-  { value: "color", label: "Kolorowa", hint: "Obecna wersja: niebieski akcent i osobny kolor dla każdego obszaru na wykresach." },
+  { value: "color", label: "Kolorowa", hint: "Niebieski akcent i osobny kolor dla każdego obszaru na wykresach." },
 ] as const
 const FONTS = [
   { value: "helvetica", label: "Helvetica Neue", hint: "Krój ze strony Pracowni (Helvetica Neue, Helvetica, Arial), także w panelu administratora; kody zostają o stałej szerokości.", family: '"Helvetica Neue", Helvetica, Arial, sans-serif' },
-  { value: "opensans", label: "Open Sans", hint: "Obecna wersja: Open Sans w portalu, krój o stałej szerokości w panelu administratora.", family: '"Open Sans", sans-serif' },
+  { value: "opensans", label: "Open Sans", hint: "Domyślny. Open Sans w portalu, krój o stałej szerokości w panelu administratora.", family: '"Open Sans", sans-serif' },
 ] as const
 type Pref = { palette: string; font: string }
-const KEY = "swd-v3-look"
-const DEFAULT: Pref = { palette: "color", font: "opensans" }
+const KEY = "swd-v3-look-2" // new key: the default changed to black-and-white (feedback 11.12), old choices reset
+const DEFAULT: Pref = { palette: "mono", font: "opensans" }
 
 function load(): Pref { try { return { ...DEFAULT, ...JSON.parse(localStorage.getItem(KEY) || "{}") } } catch { return DEFAULT } }
 function apply(p: Pref) { const d = document.documentElement.dataset; d.palette = p.palette; d.font = p.font }
@@ -74,7 +74,7 @@ export function AppearanceButton({ className }: { className?: string }) {
             </RadioGroup>
           </section>
           <Separator />
-          <Button variant="outline" size="sm" className="justify-self-start" onClick={() => set(DEFAULT)}>Przywróć obecny wygląd</Button>
+          <Button variant="outline" size="sm" className="justify-self-start" onClick={() => set(DEFAULT)}>Przywróć domyślny wygląd</Button>
         </div>
       </SheetContent>
     </Sheet>
